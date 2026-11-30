@@ -185,6 +185,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import kotlin.math.sign
+import com.prasoon.airmousetv.R
+import androidx.compose.ui.res.stringResource
+import androidx.annotation.StringRes
 
 /** Set once the "hold a key to repeat it" tip has been closed or acted on, so it never shows again. */
 private const val PREF_HOLD_TIP_SEEN = "hold_tip_seen"
@@ -232,7 +235,7 @@ fun RemoteScreen(viewModel: RemoteViewModel) {
     var showSpeechSearch by remember { mutableStateOf(false) }
     var showApps by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
-    val tvName = rememberLastNonNull((uiState.mode as? RemoteMode.Connected)?.tv?.displayName).orEmpty().ifBlank { "TV" }
+    val tvName = rememberLastNonNull((uiState.mode as? RemoteMode.Connected)?.tv?.displayName).orEmpty().ifBlank { stringResource(R.string.tv_fallback_name) }
     // The TV asks for its keyboard by bumping showRequests; open text entry on each new request. Not
     // while the phone's speech to text is open: it opened the TV's search itself, and types into it
     val showRequests = uiState.imeField?.showRequests ?: 0
@@ -275,7 +278,7 @@ fun RemoteScreen(viewModel: RemoteViewModel) {
         onCancelArmed = viewModel::setVoiceCancelArmed,
         onRelease = { cancelled -> if (cancelled) viewModel.cancelVoice() else viewModel.finishVoice() },
         onShortTap = {
-            if (mic.granted()) Toast.makeText(context, "Hold the mic key and speak", Toast.LENGTH_SHORT).show()
+            if (mic.granted()) Toast.makeText(context, context.getString(R.string.remote_hold_mic), Toast.LENGTH_SHORT).show()
             else mic.ask {}
         },
         onTapToggle = {
@@ -387,7 +390,7 @@ fun RemoteScreen(viewModel: RemoteViewModel) {
             if (action == KeyAction.LONG_START) dismissHoldTip()
             // Still sent: the user may mean it, but should know the app can't undo it
             if (key == TvKey.POWER && action == KeyAction.TAP && uiState.powerOffIsFinal) {
-                Toast.makeText(context, "Once off, this TV can only be turned on with its own remote", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.remote_power_off_warning), Toast.LENGTH_LONG).show()
             }
             viewModel.sendKey(key, action)
         },
@@ -398,7 +401,7 @@ fun RemoteScreen(viewModel: RemoteViewModel) {
                     dismissYouTubeTip()
                     showYouTubeSearch = true
                 }
-                else -> Toast.makeText(context, "Open a search box on the TV first", Toast.LENGTH_SHORT).show()
+                else -> Toast.makeText(context, context.getString(R.string.remote_open_search_first), Toast.LENGTH_SHORT).show()
             }
         },
         onDiagnostics = openDiagnostics,
@@ -462,7 +465,7 @@ fun RemoteScreen(viewModel: RemoteViewModel) {
             onCopy = {
                 showDiagnostics = false
                 clipboard.setText(AnnotatedString(report))
-                Toast.makeText(context, "Diagnostics copied", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.remote_diagnostics_copied), Toast.LENGTH_SHORT).show()
             },
             onDismiss = { showDiagnostics = false }
         )
@@ -508,7 +511,7 @@ private fun sendDiagnostics(context: Context, appVersion: String, report: String
         try {
             context.startActivity(Intent.createChooser(send(), title))
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(context, "No app on this phone can send it. Use Copy instead.", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, context.getString(R.string.remote_no_send_app), Toast.LENGTH_LONG).show()
         }
     }
 }
@@ -558,7 +561,7 @@ private fun Header(
                     Box(Modifier.size(8.dp).background(if (reconnecting) Offline else teal, CircleShape))
                 }
                 Text(
-                    text = if (reconnecting) "DISCONNECTED · RECONNECTING…" else "CONNECTED",
+                    text = if (reconnecting) stringResource(R.string.remote_status_reconnecting) else stringResource(R.string.remote_status_connected),
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
                     color = if (reconnecting) OfflineText else teal
                 )
@@ -577,7 +580,7 @@ private fun Header(
             modifier = Modifier.size(48.dp),
             container = Color.Transparent,
             border = BorderStroke(2.dp, Amber)
-        ) { KeyIcon(Icons.Default.PowerSettingsNew, "Power", tint = Amber) }
+        ) { KeyIcon(Icons.Default.PowerSettingsNew, stringResource(R.string.remote_power), tint = Amber) }
         menu()
     }
 }
@@ -611,7 +614,7 @@ private fun OverflowMenu(
                 contentColor = if (expanded) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
             )
         ) {
-            Icon(Icons.Default.MoreVert, contentDescription = if (dot) "More, 1 new item" else "More")
+            Icon(Icons.Default.MoreVert, contentDescription = if (dot) stringResource(R.string.remote_more_new) else stringResource(R.string.remote_more))
         }
         if (dot) {
             val teal = MaterialTheme.colorScheme.primary
@@ -629,24 +632,24 @@ private fun OverflowMenu(
             border = BorderStroke(1.dp, SurfaceHigh)
         ) {
             if (onSetUpAirMouse != null) {
-                MenuItem("Set up air mouse", Icons.Default.Mouse, tint = MaterialTheme.colorScheme.primary, proChip = proChip) {
+                MenuItem(stringResource(R.string.set_up_air_mouse), Icons.Default.Mouse, tint = MaterialTheme.colorScheme.primary, proChip = proChip) {
                     expanded = false
                     onSetUpAirMouse()
                 }
                 HorizontalDivider(color = SurfaceHigh)
             } else if (onAirMouseSettings != null) {
-                MenuItem("Air mouse settings", Icons.Default.Mouse) {
+                MenuItem(stringResource(R.string.air_mouse_settings), Icons.Default.Mouse) {
                     expanded = false
                     onAirMouseSettings()
                 }
                 HorizontalDivider(color = SurfaceHigh)
             }
-            MenuItem("Switch TV", Icons.Default.SwapHoriz) {
+            MenuItem(stringResource(R.string.remote_switch_tv), Icons.Default.SwapHoriz) {
                 expanded = false
                 onSwitchTv()
             }
             HorizontalDivider(color = SurfaceHigh)
-            MenuItem("Send diagnostics", Icons.AutoMirrored.Filled.Send, tint = MaterialTheme.colorScheme.primary) {
+            MenuItem(stringResource(R.string.send_diagnostics), Icons.AutoMirrored.Filled.Send, tint = MaterialTheme.colorScheme.primary) {
                 expanded = false
                 onDiagnostics()
             }
@@ -687,10 +690,10 @@ private fun HoldTip(onDismiss: () -> Unit) {
             .padding(start = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("Hold a key to repeat it. Hold OK or Power for menus.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.remote_tip_hold), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         IconButton(onClick = onDismiss) {
             Icon(
-                Icons.Default.Close, contentDescription = "Dismiss tip",
+                Icons.Default.Close, contentDescription = stringResource(R.string.remote_dismiss_tip),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp)
             )
         }
@@ -711,10 +714,10 @@ private fun AirMouseTip(onDismiss: () -> Unit) {
             .padding(start = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("Air mouse: point your phone at the TV", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp))
+        Text(stringResource(R.string.remote_tip_air_mouse), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp))
         IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp)) {
             Icon(
-                Icons.Default.Close, contentDescription = "Dismiss tip",
+                Icons.Default.Close, contentDescription = stringResource(R.string.remote_dismiss_tip),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp)
             )
         }
@@ -778,11 +781,11 @@ private fun KeyRow(
             )
             KeyPill {
                 RemoteKey(TvKey.BACK, onKey, enabled, pillKey, pillShape, Color.Transparent) {
-                    KeyIcon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                    KeyIcon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                 }
                 Box(Modifier.width(4.dp))
                 RemoteKey(TvKey.HOME, onKey, enabled, pillKey, pillShape, SurfaceHigh) {
-                    KeyIcon(Icons.Default.Home, "Home")
+                    KeyIcon(Icons.Default.Home, stringResource(R.string.remote_home))
                 }
                 Box(Modifier.width(4.dp))
                 AppsKey(pillKey, pillShape, enabled, lit = appsOpen, onClick = onApps)
@@ -805,7 +808,7 @@ private fun KeyRow(
         }
         if (showYouTubeTip) {
             TipBubble(
-                "Search YouTube from your phone",
+                stringResource(R.string.remote_tip_youtube),
                 onDismiss = onDismissYouTubeTip,
                 // Sits above the row without taking room in it, so nothing moves when it goes
                 modifier = Modifier.align(Alignment.TopStart).layout { measurable, constraints ->
@@ -835,7 +838,7 @@ private fun AppsKey(modifier: Modifier, shape: Shape, enabled: Boolean, lit: Boo
         modifier = modifier.clickable(interaction, indication = null, enabled = enabled, onClick = onClick)
     ) {
         Icon(
-            AppsDotsIcon, contentDescription = "Apps on the TV",
+            AppsDotsIcon, contentDescription = stringResource(R.string.remote_apps),
             tint = if (lit) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(22.dp)
         )
@@ -861,9 +864,9 @@ private fun KeyboardKey(size: Dp, enabled: Boolean, youTube: Boolean, dimmed: Bo
         modifier = Modifier.size(size).clickable(interaction, indication = null, enabled = enabled, onClick = onClick)
     ) {
         if (youTube) {
-            Image(rememberVectorPainter(rememberVideoSearchIcon()), contentDescription = "Search YouTube", modifier = Modifier.size(26.dp))
+            Image(rememberVectorPainter(rememberVideoSearchIcon()), contentDescription = stringResource(R.string.search_youtube), modifier = Modifier.size(26.dp))
         } else {
-            KeyIcon(Icons.Default.Keyboard, "Keyboard")
+            KeyIcon(Icons.Default.Keyboard, stringResource(R.string.remote_keyboard))
         }
     }
 }
@@ -925,13 +928,13 @@ private fun MediaPill(onKey: (TvKey, KeyAction) -> Unit, enabled: Boolean, modif
     KeyPill(modifier) {
         val side = Modifier.weight(1f).height(48.dp)
         RemoteKey(TvKey.PREVIOUS, onKey, enabled, side, container = Color.Transparent) {
-            KeyIcon(Icons.Default.SkipPrevious, "Previous")
+            KeyIcon(Icons.Default.SkipPrevious, stringResource(R.string.remote_previous))
         }
         RemoteKey(TvKey.PLAY_PAUSE, onKey, enabled, Modifier.weight(1.3f).height(48.dp), container = SurfaceHigh) {
-            KeyIcon(rememberPlayPauseIcon(), "Play/Pause")
+            KeyIcon(rememberPlayPauseIcon(), stringResource(R.string.remote_play_pause))
         }
         RemoteKey(TvKey.NEXT, onKey, enabled, side, container = Color.Transparent) {
-            KeyIcon(Icons.Default.SkipNext, "Next")
+            KeyIcon(Icons.Default.SkipNext, stringResource(R.string.remote_next))
         }
     }
 }
@@ -942,13 +945,13 @@ private fun VolumePill(onKey: (TvKey, KeyAction) -> Unit, enabled: Boolean, modi
     KeyPill(modifier) {
         val side = Modifier.weight(1f).height(48.dp)
         RemoteKey(TvKey.VOLUME_DOWN, onKey, enabled, side, container = Color.Transparent) {
-            KeyIcon(Icons.Default.Remove, "Volume down")
+            KeyIcon(Icons.Default.Remove, stringResource(R.string.remote_volume_down))
         }
         RemoteKey(TvKey.MUTE, onKey, enabled, Modifier.size(48.dp), container = SurfaceHigh) {
-            KeyIcon(Icons.Default.VolumeOff, "Mute", tint = Amber)
+            KeyIcon(Icons.Default.VolumeOff, stringResource(R.string.remote_mute), tint = Amber)
         }
         RemoteKey(TvKey.VOLUME_UP, onKey, enabled, side, container = Color.Transparent) {
-            KeyIcon(Icons.Default.Add, "Volume up")
+            KeyIcon(Icons.Default.Add, stringResource(R.string.remote_volume_up))
         }
     }
 }
@@ -983,16 +986,16 @@ internal fun DPad(onKey: (TvKey, KeyAction) -> Unit, enabled: Boolean, size: Dp 
         contentAlignment = Alignment.Center
     ) {
         RemoteKey(TvKey.UP, onKey, enabled, Modifier.align(Alignment.TopCenter).padding(top = edge).size(long, short), arrowShape, Color.Transparent) {
-            KeyIcon(Icons.Default.KeyboardArrowUp, "Up", size = arrow)
+            KeyIcon(Icons.Default.KeyboardArrowUp, stringResource(R.string.remote_up), size = arrow)
         }
         RemoteKey(TvKey.DOWN, onKey, enabled, Modifier.align(Alignment.BottomCenter).padding(bottom = edge).size(long, short), arrowShape, Color.Transparent) {
-            KeyIcon(Icons.Default.KeyboardArrowDown, "Down", size = arrow)
+            KeyIcon(Icons.Default.KeyboardArrowDown, stringResource(R.string.remote_down), size = arrow)
         }
         RemoteKey(TvKey.LEFT, onKey, enabled, Modifier.align(Alignment.CenterStart).padding(start = edge).size(short, long), arrowShape, Color.Transparent) {
-            KeyIcon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Left", size = arrow)
+            KeyIcon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.remote_left), size = arrow)
         }
         RemoteKey(TvKey.RIGHT, onKey, enabled, Modifier.align(Alignment.CenterEnd).padding(end = edge).size(short, long), arrowShape, Color.Transparent) {
-            KeyIcon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Right", size = arrow)
+            KeyIcon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.remote_right), size = arrow)
         }
         val teal = MaterialTheme.colorScheme.primary
         Box(
@@ -1001,7 +1004,7 @@ internal fun DPad(onKey: (TvKey, KeyAction) -> Unit, enabled: Boolean, size: Dp 
         ) {
             RemoteKey(TvKey.OK, onKey, enabled, Modifier.size(104.dp * scale), container = teal) {
                 Text(
-                    "OK",
+                    stringResource(R.string.remote_ok),
                     style = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp * scale, letterSpacing = 0.sp),
                     color = MaterialTheme.colorScheme.onPrimary
                 )
@@ -1202,8 +1205,8 @@ private fun RemoteContent(
             }
 
             Text(
-                if (reconnecting) "The keys come back when the TV answers."
-                else "Some apps, like Netflix, ignore media keys. Press OK to pause.",
+                if (reconnecting) stringResource(R.string.remote_keys_come_back)
+                else stringResource(R.string.remote_media_keys_tip),
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Normal),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -1247,7 +1250,7 @@ private fun TextEntrySheet(viewModel: RemoteViewModel, tvName: String, onDismiss
     val fieldClosed = field == null
     LaunchedEffect(fieldClosed) {
         if (fieldClosed) {
-            Toast.makeText(context, "The TV's text box closed", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.remote_text_box_closed), Toast.LENGTH_SHORT).show()
             onDismiss()
         }
     }
@@ -1281,7 +1284,7 @@ private fun TextEntrySheet(viewModel: RemoteViewModel, tvName: String, onDismiss
     }
 
     TvInputSheet(
-        title = field?.label?.takeIf { it.isNotBlank() } ?: "Type",
+        title = field?.label?.takeIf { it.isNotBlank() } ?: stringResource(R.string.remote_type_title),
         tvName = tvName,
         value = value,
         onValueChange = { new ->
@@ -1298,7 +1301,7 @@ private fun TextEntrySheet(viewModel: RemoteViewModel, tvName: String, onDismiss
             else -> null
         },
         sendIcon = Icons.AutoMirrored.Filled.ArrowForward,
-        sendDescription = "Send to TV",
+        sendDescription = stringResource(R.string.send_to_tv),
         imeAction = ImeAction.Send,
         onSend = { viewModel.submitText() },
         onDismiss = onDismiss
@@ -1316,7 +1319,7 @@ private fun TextEntrySheet(viewModel: RemoteViewModel, tvName: String, onDismiss
 @Composable
 private fun NotTakingText(onPressOk: () -> Unit, onUseTvKeyboard: () -> Unit) {
     NoticeCard {
-        Text("The TV's text box isn't taking text yet.", style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.remote_text_not_ready), style = MaterialTheme.typography.bodyMedium)
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = onPressOk,
@@ -1324,10 +1327,10 @@ private fun NotTakingText(onPressOk: () -> Unit, onUseTvKeyboard: () -> Unit) {
                 shape = MaterialTheme.shapes.small,
                 border = BorderStroke(1.5.dp, Amber)
             ) {
-                Text("Press OK on TV", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                Text(stringResource(R.string.remote_press_ok), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
             }
             TextButton(onClick = onUseTvKeyboard, modifier = Modifier.weight(1f).height(44.dp), shape = MaterialTheme.shapes.small) {
-                Text("Use TV keyboard", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text(stringResource(R.string.remote_use_tv_keyboard), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
         }
     }
@@ -1345,13 +1348,13 @@ private fun NotTakingText(onPressOk: () -> Unit, onUseTvKeyboard: () -> Unit) {
 private fun YouTubeSearchSheet(tvName: String, onSearch: (String) -> Unit, onDismiss: () -> Unit) {
     var query by remember { mutableStateOf(TextFieldValue("")) }
     TvInputSheet(
-        title = "Search YouTube",
+        title = stringResource(R.string.search_youtube),
         tvName = tvName,
         value = query,
         onValueChange = { query = it },
         status = null,
         sendIcon = Icons.Default.Search,
-        sendDescription = "Search on TV",
+        sendDescription = stringResource(R.string.search_on_tv),
         imeAction = ImeAction.Search,
         titleDot = VideoRed,
         sendEnabled = query.text.isNotBlank(),
@@ -1361,7 +1364,7 @@ private fun YouTubeSearchSheet(tvName: String, onSearch: (String) -> Unit, onDis
         // YouTube's own keyboard can't be typed into from a phone, which is why the results open directly
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Default.Tv, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
-            Text("Results open on the TV.", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.remote_results_on_tv), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -1471,7 +1474,7 @@ private fun TvInputSheetContent(
                     if (value.text.isNotEmpty()) {
                         IconButton(onClick = { onValueChange(TextFieldValue("")) }) {
                             Icon(
-                                Icons.Default.Close, contentDescription = "Clear text",
+                                Icons.Default.Close, contentDescription = stringResource(R.string.clear_text),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp)
                             )
                         }
@@ -1504,7 +1507,7 @@ internal fun StatusPill(status: TvTextStatus) {
             contentDescription = null, tint = color, modifier = Modifier.size(14.dp)
         )
         Text(
-            if (onTv) "On TV" else "Not on TV yet",
+            if (onTv) stringResource(R.string.remote_text_on_tv) else stringResource(R.string.remote_text_not_on_tv),
             style = MaterialTheme.typography.bodySmall.copy(letterSpacing = 0.sp),
             color = color
         )
@@ -1524,7 +1527,7 @@ private fun rememberFocusOnOpen(): FocusRequester {
 }
 
 /** How the directional keys are presented. */
-private enum class PadMode(val label: String) { DPAD("D-pad"), TOUCHPAD("Touchpad"), AIR_MOUSE("Air mouse") }
+private enum class PadMode(@StringRes val label: Int) { DPAD(R.string.pad_mode_dpad), TOUCHPAD(R.string.pad_mode_touchpad), AIR_MOUSE(R.string.pad_mode_air_mouse) }
 
 /** The toggle's width for each pad mode it offers: wide enough for "Touchpad" at the largest text the layout allows for. */
 private val PAD_MODE_WIDTH = 110.dp
@@ -1556,7 +1559,7 @@ private fun PadModeToggle(selected: PadMode, modes: List<PadMode>, proOn: PadMod
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        mode.label,
+                        stringResource(mode.label),
                         color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
                         maxLines = 1,
@@ -1606,6 +1609,7 @@ private fun Touchpad(onKey: (TvKey, KeyAction) -> Unit, enabled: Boolean, modifi
         steps++
     }
     val shape = MaterialTheme.shapes.extraLarge
+    val description = stringResource(R.string.remote_touchpad_desc)
     Box(
         modifier = modifier
             .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
@@ -1637,7 +1641,7 @@ private fun Touchpad(onKey: (TvKey, KeyAction) -> Unit, enabled: Boolean, modifi
                 }
             }
             .semantics {
-                contentDescription = "Touchpad. Double-tap to select, or switch to the D-pad."
+                contentDescription = description
                 if (enabled) onClick { currentOnKey(TvKey.OK, KeyAction.TAP); true } else disabled()
             }
             // Only watches where the finger is, for the dot; the gestures below decide what it means
@@ -1712,7 +1716,7 @@ private fun Touchpad(onKey: (TvKey, KeyAction) -> Unit, enabled: Boolean, modifi
         EdgeArrow(Icons.AutoMirrored.Filled.KeyboardArrowLeft, lit == TvKey.LEFT, Modifier.align(Alignment.CenterStart))
         EdgeArrow(Icons.AutoMirrored.Filled.KeyboardArrowRight, lit == TvKey.RIGHT, Modifier.align(Alignment.CenterEnd))
         Text(
-            "Swipe to move · tap for OK\nHold OK for options",
+            stringResource(R.string.remote_touchpad_hint),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
@@ -1966,7 +1970,7 @@ private fun SheetPreview(content: @Composable () -> Unit) {
 private fun TextEntryOnTvPreview() = SheetPreview {
     TvInputSheetContent(
         "Search movies, shows, apps and more", "Living Room TV", TextFieldValue("stranger th"), {}, TvTextStatus.ON_TV,
-        Icons.AutoMirrored.Filled.ArrowForward, "Send to TV", ImeAction.Send, {}, true, remember { FocusRequester() }
+        Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.send_to_tv), ImeAction.Send, {}, true, remember { FocusRequester() }
     ) {}
 }
 
@@ -1975,7 +1979,7 @@ private fun TextEntryOnTvPreview() = SheetPreview {
 private fun TextEntryNotOnTvPreview() = SheetPreview {
     TvInputSheetContent(
         "Search", "Living Room TV", TextFieldValue("hello"), {}, TvTextStatus.NOT_ON_TV,
-        Icons.AutoMirrored.Filled.ArrowForward, "Send to TV", ImeAction.Send, {}, true, remember { FocusRequester() }
+        Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.send_to_tv), ImeAction.Send, {}, true, remember { FocusRequester() }
     ) { NotTakingText({}, {}) }
 }
 
@@ -1983,10 +1987,10 @@ private fun TextEntryNotOnTvPreview() = SheetPreview {
 @Composable
 private fun YouTubeSearchPreview() = SheetPreview {
     TvInputSheetContent(
-        "Search YouTube", "Living Room TV", TextFieldValue("lofi beats"), {}, null,
-        Icons.Default.Search, "Search on TV", ImeAction.Search, {}, true, remember { FocusRequester() }
+        stringResource(R.string.search_youtube), "Living Room TV", TextFieldValue("lofi beats"), {}, null,
+        Icons.Default.Search, stringResource(R.string.search_on_tv), ImeAction.Search, {}, true, remember { FocusRequester() }
     ) {
-        Text("Results open on the TV.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.remote_results_on_tv), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

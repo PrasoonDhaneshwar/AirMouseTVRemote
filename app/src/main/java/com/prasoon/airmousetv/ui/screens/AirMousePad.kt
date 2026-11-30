@@ -109,6 +109,9 @@ import com.prasoon.airmousetv.ui.theme.SurfaceHigh
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
+import com.prasoon.airmousetv.R
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
 
 /**
  * The longest a touch can last and still be a tap. A finger resting longer than that is not asking
@@ -210,6 +213,7 @@ private fun BoxScope.PointingSurface(settings: AirMouseSettings, hasGyroscope: B
     val currentActions by rememberUpdatedState(actions)
     val view = LocalView.current
     val airPointing = settings.airPointing && hasGyroscope
+    val padDescription = stringResource(if (airPointing) R.string.pad_desc_air else R.string.pad_desc_touch)
     // The distance of a notch is the touchpad's, stretched or shrunk by the Scroll speed setting
     val stepDp = SCROLL_STEP_DP / settings.scrollFactor()
     val currentStepDp by rememberUpdatedState(stepDp)
@@ -232,11 +236,7 @@ private fun BoxScope.PointingSurface(settings: AirMouseSettings, hasGyroscope: B
                 }
             )
             .semantics {
-                contentDescription = if (airPointing) {
-                    "Air mouse pad. Move the phone to move the pointer on the TV. Double-tap to click. Double-tap and hold for a long press. Drag a finger to scroll."
-                } else {
-                    "Mouse pad. Slide a finger to move the pointer on the TV. Double-tap to click. Double-tap and hold for a long press."
-                }
+                contentDescription = padDescription
                 onClick {
                     currentActions.onButton(PointerButton.PRIMARY, true)
                     currentActions.onButton(PointerButton.PRIMARY, false)
@@ -331,7 +331,7 @@ private fun BoxScope.PointingSurface(settings: AirMouseSettings, hasGyroscope: B
         contentAlignment = Alignment.Center
     ) {}
     PadHint(airPointing, faded = airPointing && hintFaded())
-    val volumeHint = volumeHint(settings).takeIf { airPointing }
+    val volumeHint = volumeHint(settings)?.let { stringResource(it) }?.takeIf { airPointing }
     // With air pointing on, one finger scrolls anywhere on the pad, so there are no strips to aim for.
     // As a mouse pad a finger moves the pointer, so scrolling has two fingers or the strips: up and
     // down on the right, sideways along the bottom
@@ -401,7 +401,7 @@ private fun BoxScope.PadHint(airPointing: Boolean, faded: Boolean) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     if (faded) {
         Text(
-            "Tap to click · hold for options · swipe to scroll",
+            stringResource(R.string.pad_hint_compact),
             style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
             color = muted.copy(alpha = 0.75f),
             textAlign = TextAlign.Center,
@@ -416,19 +416,19 @@ private fun BoxScope.PadHint(airPointing: Boolean, faded: Boolean) {
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         if (airPointing) {
-            HintRow(Icons.Default.PhoneAndroid, "Move the phone to point")
-            HintRow(Icons.Default.TouchApp, "Tap to click, hold for options")
-            HintRow(Icons.Default.OpenWith, "Swipe to scroll")
+            HintRow(Icons.Default.PhoneAndroid, stringResource(R.string.pad_hint_point))
+            HintRow(Icons.Default.TouchApp, stringResource(R.string.pad_hint_click))
+            HintRow(Icons.Default.OpenWith, stringResource(R.string.pad_hint_scroll))
             Text(
-                "Pauses when the phone is put down",
+                stringResource(R.string.pad_hint_pauses),
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                 color = muted.copy(alpha = 0.75f),
                 modifier = Modifier.padding(start = 44.dp)
             )
         } else {
-            HintRow(Icons.Default.NearMe, "Slide to move")
-            HintRow(Icons.Default.TouchApp, "Tap to click, hold for options")
-            HintRow(Icons.Default.UnfoldMore, "Two fingers or the strips to scroll")
+            HintRow(Icons.Default.NearMe, stringResource(R.string.pad_hint_slide))
+            HintRow(Icons.Default.TouchApp, stringResource(R.string.pad_hint_click))
+            HintRow(Icons.Default.UnfoldMore, stringResource(R.string.pad_hint_two_fingers))
         }
     }
 }
@@ -445,9 +445,10 @@ private fun HintRow(icon: ImageVector, text: String) {
 }
 
 /** What the volume buttons do right now, in the pad's words; null when they are left to the TV's volume. */
-private fun volumeHint(settings: AirMouseSettings): String? = when (settings.volumeButtons) {
-    VolumeButtons.CLICK_AND_BACK -> "Vol + clicks · Vol − is Back"
-    VolumeButtons.SWAPPED -> "Vol − clicks · Vol + is Back"
+@StringRes
+private fun volumeHint(settings: AirMouseSettings): Int? = when (settings.volumeButtons) {
+    VolumeButtons.CLICK_AND_BACK -> R.string.pad_volume_click_back
+    VolumeButtons.SWAPPED -> R.string.pad_volume_swapped
     VolumeButtons.TV_VOLUME -> null
 }
 
@@ -471,6 +472,7 @@ private fun AirPointingKey(on: Boolean, enabled: Boolean, onChange: (Boolean) ->
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val teal = MaterialTheme.colorScheme.primary
+    val keyDescription = stringResource(R.string.pad_air_pointing)
     Box {
         KeySurface(
             enabled = enabled,
@@ -481,7 +483,7 @@ private fun AirPointingKey(on: Boolean, enabled: Boolean, onChange: (Boolean) ->
             border = null,
             modifier = Modifier
                 .size(58.dp)
-                .semantics { contentDescription = "Air pointing" }
+                .semantics { contentDescription = keyDescription }
                 .toggleable(
                     value = on, interactionSource = interaction, indication = null, enabled = enabled, role = Role.Switch,
                     onValueChange = { markSeen(); onChange(it) }
@@ -506,7 +508,7 @@ private fun AirPointingKey(on: Boolean, enabled: Boolean, onChange: (Boolean) ->
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    if (on) "Air pointing is on. Tap to use the pad as a mouse." else "Air pointing is off. Tap to point with the phone.",
+                    if (on) stringResource(R.string.pad_air_on) else stringResource(R.string.pad_air_off),
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.width(210.dp)
                 )
@@ -526,13 +528,13 @@ private fun ScrollStrip(horizontal: Boolean, stepDp: Float, onScroll: (Float) ->
     val currentOnScroll by rememberUpdatedState(onScroll)
     val view = LocalView.current
     val hint = MaterialTheme.colorScheme.onSurfaceVariant
+    val stripDescription = stringResource(if (horizontal) R.string.pad_strip_sideways else R.string.pad_strip)
     val strip = modifier
         .then(if (horizontal) Modifier.fillMaxWidth().height(34.dp) else Modifier.fillMaxHeight().width(34.dp))
         .clip(CircleShape)
         .background(MaterialTheme.colorScheme.surfaceVariant)
         .semantics {
-            contentDescription = if (horizontal) "Sideways scroll strip. Drag left or right to scroll on the TV."
-            else "Scroll strip. Drag up or down to scroll on the TV."
+            contentDescription = stripDescription
         }
         .pointerInput(horizontal, stepDp) {
             val notchPx = stepDp.dp.toPx()
@@ -602,7 +604,7 @@ private fun RecenterKey(enabled: Boolean, onClick: () -> Unit, modifier: Modifie
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(20.dp))
-            Text("Recenter", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium))
+            Text(stringResource(R.string.pad_recenter), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium))
         }
     }
 }
@@ -635,13 +637,13 @@ private fun BoxScope.Reconnecting(tvName: String, wifiUp: Boolean, onSetUpAgain:
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Waves()
-        Text("Reconnecting to $tvName…", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.pad_reconnecting, tvName), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         Text(
             if (wifiUp) {
-                "Move closer to the TV, or check it's on. The keys below still work over Wi-Fi."
+                stringResource(R.string.pad_reconnecting_bluetooth)
             } else {
                 // The Wi-Fi session is down as well, and the keys below are dimmed: the TV is most likely off
-                "The TV isn't answering over Bluetooth or Wi-Fi. Check it's on."
+                stringResource(R.string.pad_reconnecting_none)
             },
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -649,14 +651,14 @@ private fun BoxScope.Reconnecting(tvName: String, wifiUp: Boolean, onSetUpAgain:
         )
         if (waitedLong && wifiUp) {
             Text(
-                "Still not connecting?",
+                stringResource(R.string.pad_still_not_connecting),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp)
             )
             TextButton(onClick = onSetUpAgain) {
                 Text(
-                    "Set it up again",
+                    stringResource(R.string.pad_set_it_up_again),
                     style = MaterialTheme.typography.titleSmall.copy(textDecoration = TextDecoration.Underline),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -702,13 +704,13 @@ private fun Waves() {
 @Composable
 private fun BoxScope.LinkNotice(link: PointerLinkState, wifiUp: Boolean, actions: AirPadActions) {
     val (title, body) = when (link) {
-        PointerLinkState.BLUETOOTH_OFF -> "Bluetooth is off" to
-            if (wifiUp) "The pointer travels over Bluetooth. The keys below still work over Wi-Fi." else "The pointer travels over Bluetooth."
-        PointerLinkState.BLOCKED -> "The pointer is in use elsewhere" to
-            "Another app is using this phone as a Bluetooth mouse or keyboard. Close it, then come back."
-        PointerLinkState.IDLE -> "Bluetooth isn't allowed" to
-            "The pointer needs the Nearby devices permission to reach the TV."
-        else -> "The pointer isn't set up" to "Set the air mouse up again to use it with this TV."
+        PointerLinkState.BLUETOOTH_OFF -> stringResource(R.string.pad_bluetooth_off) to
+            if (wifiUp) stringResource(R.string.pad_bluetooth_off_wifi) else stringResource(R.string.pad_bluetooth_off_body)
+        PointerLinkState.BLOCKED -> stringResource(R.string.pad_blocked) to
+            stringResource(R.string.pad_blocked_body)
+        PointerLinkState.IDLE -> stringResource(R.string.pad_not_allowed) to
+            stringResource(R.string.pad_not_allowed_body)
+        else -> stringResource(R.string.pad_not_set_up) to stringResource(R.string.pad_not_set_up_body)
     }
     Column(
         modifier = Modifier.align(Alignment.Center).padding(horizontal = 28.dp),
@@ -723,10 +725,10 @@ private fun BoxScope.LinkNotice(link: PointerLinkState, wifiUp: Boolean, actions
             textAlign = TextAlign.Center
         )
         when (link) {
-            PointerLinkState.BLUETOOTH_OFF -> TextButton(onClick = actions.onTurnOnBluetooth) { Text("Turn on Bluetooth") }
-            PointerLinkState.IDLE -> TextButton(onClick = actions.onAllowBluetooth) { Text("Allow") }
+            PointerLinkState.BLUETOOTH_OFF -> TextButton(onClick = actions.onTurnOnBluetooth) { Text(stringResource(R.string.turn_on_bluetooth)) }
+            PointerLinkState.IDLE -> TextButton(onClick = actions.onAllowBluetooth) { Text(stringResource(R.string.pad_allow)) }
             PointerLinkState.BLOCKED -> Unit
-            else -> TextButton(onClick = actions.onSetUpAgain) { Text("Set up again") }
+            else -> TextButton(onClick = actions.onSetUpAgain) { Text(stringResource(R.string.pad_set_up_again)) }
         }
     }
 }
@@ -746,21 +748,21 @@ private fun Offer(onSetUp: () -> Unit) {
         PointAtTvDrawing(Modifier.size(220.dp, 110.dp))
         ProChip(Modifier.padding(top = 12.dp))
         Text(
-            "Point your phone at the TV",
+            stringResource(R.string.pad_offer_title),
             style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 12.dp)
         )
         Text(
-            "A pointer on the TV follows your hand. Uses Bluetooth, nothing to install on the TV.",
+            stringResource(R.string.pad_offer_body),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 6.dp)
         )
-        PrimaryAction("Set up air mouse", onSetUp, Modifier.padding(top = 16.dp))
+        PrimaryAction(stringResource(R.string.set_up_air_mouse), onSetUp, Modifier.padding(top = 16.dp))
         Text(
-            "One-time setup",
+            stringResource(R.string.pad_one_time_setup),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp)
@@ -773,7 +775,7 @@ private fun Offer(onSetUp: () -> Unit) {
 internal fun ProChip(modifier: Modifier = Modifier) {
     val teal = MaterialTheme.colorScheme.primary
     Text(
-        "PRO",
+        stringResource(R.string.pro_badge),
         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp),
         color = teal,
         modifier = modifier.border(1.dp, teal, CircleShape).padding(horizontal = 6.dp)

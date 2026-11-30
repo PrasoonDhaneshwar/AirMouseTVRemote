@@ -131,6 +131,8 @@ import com.prasoon.airmousetv.ui.theme.SheetSurface
 import com.prasoon.airmousetv.ui.theme.SurfaceHigh
 import com.prasoon.airmousetv.ui.theme.TipSurface
 import kotlinx.coroutines.launch
+import com.prasoon.airmousetv.R
+import androidx.compose.ui.res.stringResource
 
 /**
  * How long the Ask key must be held before the microphone turns on. A shorter touch counts as a tap
@@ -187,11 +189,11 @@ internal fun AskKey(
     var pressed by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (pressed || live) 0.94f else 1f, tween(if (pressed) 80 else 150), label = "ask")
     val label = when {
-        mode == AskMode.TYPE -> "Search by voice. Types into the TV search box"
-        tapLive -> "Stop and send"
-        armed -> "Voice search, release to cancel"
-        listening != null -> "Voice search, listening"
-        else -> "Ask your TV. Hold to talk"
+        mode == AskMode.TYPE -> stringResource(R.string.voice_desc_type)
+        tapLive -> stringResource(R.string.voice_stop_and_send)
+        armed -> stringResource(R.string.voice_desc_armed)
+        listening != null -> stringResource(R.string.voice_desc_listening)
+        else -> stringResource(R.string.voice_desc_idle)
     }
 
     // The outer box doesn't clip, so the live rings and the badges can reach past the key's edge
@@ -395,20 +397,20 @@ private fun ListeningPanel(
     val armed = voice.cancelArmed
     VoicePanel(modifier, dashed = armed) {
         Text(
-            if (armed) "CANCEL" else "LISTENING",
+            if (armed) stringResource(R.string.voice_cancel_caps) else stringResource(R.string.voice_listening_caps),
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.sp),
             color = if (armed) MaterialTheme.colorScheme.onSurfaceVariant else LiveRedText
         )
         LevelBars(voice.levels, if (armed) Faint else LiveRedText, if (armed) 0.5f else 1f)
         Text(
-            if (armed) "Release to cancel" else "Speak now",
+            if (armed) stringResource(R.string.voice_release_to_cancel) else stringResource(R.string.voice_speak_now),
             style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold)
         )
         Text(
             when {
-                armed -> "Nothing will be sent. Slide back onto the key to keep talking."
-                voice.tapMode -> "Tap Stop when you're done. Your words go to $tvName."
-                else -> "Release to send to $tvName"
+                armed -> stringResource(R.string.voice_armed_body)
+                voice.tapMode -> stringResource(R.string.voice_tap_body, tvName)
+                else -> stringResource(R.string.voice_release_to_send, tvName)
             },
             style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -421,10 +423,10 @@ private fun ListeningPanel(
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text("Stop and send", modifier = Modifier.padding(start = 8.dp), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.voice_stop_and_send), modifier = Modifier.padding(start = 8.dp), fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
             TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                Text("Cancel", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.cancel), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else if (!armed) {
             Row(
@@ -433,7 +435,7 @@ private fun ListeningPanel(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = Muted, modifier = Modifier.size(16.dp))
-                Text("Slide off the key to cancel", style = MaterialTheme.typography.bodySmall, color = Muted)
+                Text(stringResource(R.string.voice_slide_off), style = MaterialTheme.typography.bodySmall, color = Muted)
             }
         }
     }
@@ -478,8 +480,8 @@ private fun SentCard(tvName: String, onDismiss: () -> Unit) {
             Icon(Icons.Default.Check, contentDescription = null, tint = Online, modifier = Modifier.size(18.dp))
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Sent to $tvName", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("Results on your TV", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.voice_sent, tvName), style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(R.string.voice_results), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -489,16 +491,16 @@ private fun SentCard(tvName: String, onDismiss: () -> Unit) {
 private fun ErrorPanel(error: VoiceError, tvName: String, onTryAgain: () -> Unit, onDismiss: () -> Unit, modifier: Modifier) {
     val (icon, title, body) = when (error) {
         VoiceError.WIFI_LOST -> Triple(
-            Icons.Default.WifiOff, "Lost the TV while you were talking",
-            "Nothing was sent. The app is reconnecting; hold the mic again once the TV is back."
+            Icons.Default.WifiOff, stringResource(R.string.voice_error_wifi),
+            stringResource(R.string.voice_error_wifi_body)
         )
         VoiceError.MIC_BUSY -> Triple(
-            Icons.Default.MicOff, "The microphone is in use",
-            "Another app, like a call or a recorder, is using it. Finish there, then hold the mic again."
+            Icons.Default.MicOff, stringResource(R.string.voice_error_mic),
+            stringResource(R.string.voice_error_mic_body)
         )
         VoiceError.TV_NO_ANSWER -> Triple(
-            Icons.Default.Tv, "$tvName didn't answer",
-            "Your words may not have reached it. Check the TV is on, then try again."
+            Icons.Default.Tv, stringResource(R.string.voice_error_tv, tvName),
+            stringResource(R.string.voice_error_tv_body)
         )
     }
     VoicePanel(modifier, onTap = onDismiss) {
@@ -516,7 +518,7 @@ private fun ErrorPanel(error: VoiceError, tvName: String, onTryAgain: () -> Unit
                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
                     contentColor = MaterialTheme.colorScheme.primary
                 )
-            ) { Text("Try again", fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+            ) { Text(stringResource(R.string.try_again), fontSize = 14.sp, fontWeight = FontWeight.Bold) }
         }
     }
 }
@@ -621,12 +623,12 @@ private fun MicPermissionContent(turnedOff: Boolean, tvName: String, onContinue:
             )
         }
         Text(
-            if (turnedOff) "The microphone is off for this app" else "Talk to your TV",
+            if (turnedOff) stringResource(R.string.voice_mic_off_title) else stringResource(R.string.voice_mic_title),
             style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold)
         )
         Text(
-            if (turnedOff) "Android won't ask again. To talk to $tvName, turn on the microphone in this app's settings: Permissions, then Microphone."
-            else "Hold the mic key and say what you want to watch. The TV's Google Assistant shows the results.",
+            if (turnedOff) stringResource(R.string.voice_mic_off_body, tvName)
+            else stringResource(R.string.voice_mic_body),
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -637,12 +639,12 @@ private fun MicPermissionContent(turnedOff: Boolean, tvName: String, onContinue:
             ) {
                 Icon(Icons.Default.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                 Text(
-                    "Your voice goes only to $tvName on your Wi-Fi. This app doesn't record or keep it.",
+                    stringResource(R.string.voice_privacy, tvName),
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp)
                 )
             }
             Text(
-                "Android will ask to allow the microphone next.",
+                stringResource(R.string.voice_mic_ask),
                 style = MaterialTheme.typography.bodySmall, color = Muted,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
             )
@@ -652,11 +654,11 @@ private fun MicPermissionContent(turnedOff: Boolean, tvName: String, onContinue:
             modifier = Modifier.fillMaxWidth().height(56.dp),
             shape = RoundedCornerShape(16.dp)
         ) {
-            Text(if (turnedOff) "Open settings" else "Continue", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text(if (turnedOff) stringResource(R.string.voice_open_settings) else stringResource(R.string.voice_continue), fontSize = 17.sp, fontWeight = FontWeight.Bold)
             if (turnedOff) Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.padding(start = 8.dp).size(18.dp))
         }
         TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-            Text("Not now", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.not_now), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -784,7 +786,7 @@ private fun SpeechSearchContent(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "${if (youTube) "Search YouTube" else "Search"} · $tvName",
+                    stringResource(if (youTube) R.string.voice_search_youtube_on else R.string.voice_search_on, tvName),
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
@@ -808,7 +810,7 @@ private fun SpeechSearchContent(
                     trailingIcon = {
                         if (text.text.isNotEmpty()) {
                             IconButton(onClick = { onTextChange(TextFieldValue("")) }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear text", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.clear_text), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                             }
                         }
                     },
@@ -818,7 +820,7 @@ private fun SpeechSearchContent(
                 FilledIconButton(onClick = onSend, enabled = text.text.isNotBlank(), modifier = Modifier.size(52.dp)) {
                     Icon(
                         if (youTube) Icons.Default.Search else Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = if (youTube) "Search on TV" else "Send to TV",
+                        contentDescription = if (youTube) stringResource(R.string.search_on_tv) else stringResource(R.string.send_to_tv),
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -826,7 +828,7 @@ private fun SpeechSearchContent(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(Icons.Default.Info, contentDescription = null, tint = Muted, modifier = Modifier.size(18.dp))
                 Text(
-                    "This TV has no voice search, so your phone turns what you say into text and types it here.",
+                    stringResource(R.string.voice_speech_fallback),
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 19.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -849,17 +851,17 @@ private fun SpeechSearchContent(
                     }
                     .clip(CircleShape)
                     .background(if (listening) LiveRed else MaterialTheme.colorScheme.surfaceVariant)
-                    .clickable(onClickLabel = if (listening) "Stop listening" else "Speak again", onClick = onListen),
+                    .clickable(onClickLabel = if (listening) stringResource(R.string.voice_stop_listening) else stringResource(R.string.voice_speak_again), onClick = onListen),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Default.Mic, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
             }
             Text(
-                if (listening) "Speak now" else "Tap the mic to speak again",
+                if (listening) stringResource(R.string.voice_speak_now) else stringResource(R.string.voice_tap_to_speak_again),
                 style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
                 color = TipSurface
             )
-            Text("The phone's speech to text", style = MaterialTheme.typography.bodySmall, color = Muted)
+            Text(stringResource(R.string.voice_speech_to_text), style = MaterialTheme.typography.bodySmall, color = Muted)
         }
     }
 }

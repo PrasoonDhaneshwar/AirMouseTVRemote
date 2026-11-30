@@ -75,6 +75,8 @@ import com.prasoon.airmousetv.data.model.TvKey
 import com.prasoon.airmousetv.presentation.RemoteViewModel
 import com.prasoon.airmousetv.ui.theme.AirMouseTVRemoteTheme
 import com.prasoon.airmousetv.ui.theme.PadSurface
+import com.prasoon.airmousetv.R
+import androidx.compose.ui.res.stringResource
 
 /**
  * How long the phone asks to stay visible to the TV, in seconds. Two minutes is Android's own
@@ -103,7 +105,7 @@ internal fun rememberBluetoothPermissionRequest(onGranted: () -> Unit): () -> Un
         if (granted.values.all { it }) {
             onGranted()
         } else {
-            Toast.makeText(context, "The air mouse needs the Nearby devices permission", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, context.getString(R.string.setup_needs_permission), Toast.LENGTH_LONG).show()
         }
     }
     return {
@@ -238,7 +240,7 @@ private fun TopRow(icon: ImageVector, description: String, onClick: () -> Unit, 
         // For a setup that gets stuck: the user can share what the Bluetooth link did without leaving it
         if (onDiagnostics != null) {
             TextButton(onClick = onDiagnostics, modifier = Modifier.align(Alignment.CenterEnd).offset(x = 12.dp)) {
-                Text("Send log", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.setup_send_log), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -246,8 +248,9 @@ private fun TopRow(icon: ImageVector, description: String, onClick: () -> Unit, 
 
 @Composable
 private fun StepBars(done: Int, modifier: Modifier = Modifier) {
+    val description = stringResource(R.string.setup_step_of, done)
     Row(
-        modifier.semantics(mergeDescendants = true) { contentDescription = "Step $done of 3" },
+        modifier.semantics(mergeDescendants = true) { contentDescription = description },
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         repeat(3) { index ->
@@ -287,6 +290,13 @@ private fun Explanation(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+/** Where "Add accessory" sits in the TV's settings, as a numbered card. */
+@Composable
+private fun AddAccessoryPath(modifier: Modifier = Modifier) = NumberedCard(
+    listOf(stringResource(R.string.setup_tv_settings), stringResource(R.string.setup_tv_remotes), stringResource(R.string.setup_tv_add_accessory)),
+    modifier
+)
+
 /** A card of short numbered lines. */
 @Composable
 private fun NumberedCard(lines: List<String>, modifier: Modifier = Modifier) {
@@ -317,15 +327,15 @@ private fun ColumnScope.Intro(
     onTurnOnBluetooth: () -> Unit,
     onClose: () -> Unit
 ) {
-    TopRow(Icons.Default.Close, "Close", onClose, stepsDone = null)
+    TopRow(Icons.Default.Close, stringResource(R.string.close), onClose, stepsDone = null)
     Body {
         PointAtTvDrawing(Modifier.padding(top = 12.dp).fillMaxWidth().height(150.dp))
-        Headline("Point your phone\nat the TV", Modifier.padding(top = 20.dp))
-        Explanation("A pointer on the TV follows your hand, like a laser pointer.", Modifier.padding(top = 10.dp))
+        Headline(stringResource(R.string.setup_intro_title), Modifier.padding(top = 20.dp))
+        Explanation(stringResource(R.string.setup_intro_body), Modifier.padding(top = 10.dp))
         Column(Modifier.padding(top = 26.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            IntroPoint(Icons.Default.Bluetooth, "Uses Bluetooth. Nothing to install on the TV.")
-            IntroPoint(Icons.Default.Schedule, "One-time setup, about a minute.")
-            IntroPoint(Icons.Default.SettingsRemote, "The remote keys keep working as they do now.")
+            IntroPoint(Icons.Default.Bluetooth, stringResource(R.string.setup_intro_bluetooth))
+            IntroPoint(Icons.Default.Schedule, stringResource(R.string.setup_intro_time))
+            IntroPoint(Icons.Default.SettingsRemote, stringResource(R.string.setup_intro_keys))
         }
     }
     when (link) {
@@ -336,19 +346,19 @@ private fun ColumnScope.Intro(
             verticalAlignment = Alignment.CenterVertically
         ) {
             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.5.dp)
-            Text("Checking this phone…", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.setup_checking_phone), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         PointerLinkState.BLUETOOTH_OFF -> {
-            SetupNote("Bluetooth is off on this phone.")
-            PrimaryAction("Turn on Bluetooth", onTurnOnBluetooth)
+            SetupNote(stringResource(R.string.setup_bluetooth_off))
+            PrimaryAction(stringResource(R.string.turn_on_bluetooth), onTurnOnBluetooth)
         }
         else -> {
-            if (needsPermission) SetupNote("Android will ask to allow Bluetooth next.")
-            PrimaryAction("Set up air mouse", onBegin)
+            if (needsPermission) SetupNote(stringResource(R.string.setup_bluetooth_ask))
+            PrimaryAction(stringResource(R.string.set_up_air_mouse), onBegin)
         }
     }
     TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(48.dp)) {
-        Text("Not now", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.not_now), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -391,12 +401,12 @@ private fun SetupRemote(onKey: (TvKey, KeyAction) -> Unit, modifier: Modifier = 
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        LabeledKey("BACK", enabled = true, onClick = null, key = TvKey.BACK, onKey = onKey) {
-            KeyIcon(Icons.AutoMirrored.Filled.ArrowBack, "Back on the TV")
+        LabeledKey(stringResource(R.string.setup_key_back), enabled = true, onClick = null, key = TvKey.BACK, onKey = onKey) {
+            KeyIcon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.setup_back_on_tv))
         }
         DPad(onKey, enabled = true, size = SETUP_DPAD_SIZE)
-        LabeledKey("HOME", enabled = true, onClick = null, key = TvKey.HOME, onKey = onKey) {
-            KeyIcon(Icons.Default.Home, "Home on the TV")
+        LabeledKey(stringResource(R.string.setup_key_home), enabled = true, onClick = null, key = TvKey.HOME, onKey = onKey) {
+            KeyIcon(Icons.Default.Home, stringResource(R.string.setup_home_on_tv))
         }
     }
 }
@@ -413,39 +423,38 @@ private fun ColumnScope.FindTv(
     onBack: () -> Unit,
     onDiagnostics: () -> Unit
 ) {
-    TopRow(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack, stepsDone = 1, onDiagnostics = onDiagnostics)
+    TopRow(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onBack, stepsDone = 1, onDiagnostics = onDiagnostics)
     Body {
         Spacer(Modifier.height(28.dp))
-        StepCaption("STEP 1 · FIND THE TV")
-        Headline(if (searchOver && candidates.isEmpty()) "Couldn't find $tvName over Bluetooth" else "Looking for $tvName over Bluetooth", Modifier.padding(top = 6.dp))
+        StepCaption(stringResource(R.string.setup_step1_find))
+        Headline(if (searchOver && candidates.isEmpty()) stringResource(R.string.setup_not_found, tvName) else stringResource(R.string.setup_looking, tvName), Modifier.padding(top = 6.dp))
         if (candidates.isEmpty() && searchOver) {
             // A TV that has been on for hours can stop answering Bluetooth scans; measured on a Hisense Android TV 9,
             // where a restart brought it back at once. So the likeliest fix goes first
             Explanation(
-                "The TV isn't answering. Restarting it usually fixes that: turn it off and on again, or unplug it for a few seconds. " +
-                    "Then open Add accessory on it and search again.",
+                stringResource(R.string.setup_tv_silent),
                 Modifier.padding(top = 10.dp)
             )
-            NumberedCard(listOf("Settings", "Remotes & Accessories", "Add accessory"), Modifier.padding(top = 16.dp))
+            AddAccessoryPath(Modifier.padding(top = 16.dp))
         } else if (candidates.isEmpty()) {
             Explanation(
-                "Not found yet? Open Add accessory on the TV with the keys below. That makes the TV visible, and pairing starts by itself.",
+                stringResource(R.string.setup_not_found_yet),
                 Modifier.padding(top = 10.dp)
             )
-            NumberedCard(listOf("Settings", "Remotes & Accessories", "Add accessory"), Modifier.padding(top = 16.dp))
+            AddAccessoryPath(Modifier.padding(top = 16.dp))
         } else {
             // Found, but under a name the app can't match to the connected TV, so the user says which it is
-            Explanation("Is one of these your TV?", Modifier.padding(top = 10.dp))
+            Explanation(stringResource(R.string.setup_is_this_your_tv), Modifier.padding(top = 10.dp))
             Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 candidates.forEach { device ->
-                    SecondaryAction("Pair with ${device.name ?: device.address}", { onPair(device.address) })
+                    SecondaryAction(stringResource(R.string.setup_pair_with, device.name ?: device.address), { onPair(device.address) })
                 }
             }
         }
         SetupRemote(onKey, Modifier.padding(top = 20.dp))
     }
     if (searchOver) {
-        PrimaryAction("Search again", onRetry)
+        PrimaryAction(stringResource(R.string.setup_search_again), onRetry)
     } else {
         Row(
             Modifier.fillMaxWidth().padding(bottom = 6.dp),
@@ -453,12 +462,12 @@ private fun ColumnScope.FindTv(
             verticalAlignment = Alignment.CenterVertically
         ) {
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.5.dp)
-            Text("Searching…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.setup_searching), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     // The older way round, for a TV the phone can't find: the TV looks for the phone
     TextButton(onClick = onLetTvFindPhone, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-        Text("Let the TV find this phone instead", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.setup_reverse), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -469,15 +478,15 @@ private fun ColumnScope.FindTv(
  */
 @Composable
 private fun ColumnScope.Pairing(deviceName: String, onKey: (TvKey, KeyAction) -> Unit, onBack: () -> Unit, onDiagnostics: () -> Unit) {
-    TopRow(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack, stepsDone = 2, onDiagnostics = onDiagnostics)
+    TopRow(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onBack, stepsDone = 2, onDiagnostics = onDiagnostics)
     Body {
         Spacer(Modifier.height(28.dp))
-        StepCaption("STEP 2 · ACCEPT ON BOTH")
-        Headline("Pairing with $deviceName", Modifier.padding(top = 6.dp))
+        StepCaption(stringResource(R.string.setup_step2_accept))
+        Headline(stringResource(R.string.setup_pairing_with, deviceName), Modifier.padding(top = 6.dp))
         NumberedCard(
             listOf(
-                "On the TV, choose Pair. The OK key below does it.",
-                "On this phone, accept the pairing request. If none appears, pull down the notifications and tap it."
+                stringResource(R.string.setup_accept_on_tv),
+                stringResource(R.string.setup_accept_on_phone)
             ),
             Modifier.padding(top = 16.dp)
         )
@@ -489,37 +498,36 @@ private fun ColumnScope.Pairing(deviceName: String, onKey: (TvKey, KeyAction) ->
         verticalAlignment = Alignment.CenterVertically
     ) {
         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.5.dp)
-        Text("Waiting for both to accept…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.setup_waiting_both), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
 private fun ColumnScope.OnTv(onKey: (TvKey, KeyAction) -> Unit, onTvSearching: () -> Unit, onBack: () -> Unit, onDiagnostics: () -> Unit) {
-    TopRow(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack, stepsDone = 1, onDiagnostics = onDiagnostics)
+    TopRow(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onBack, stepsDone = 1, onDiagnostics = onDiagnostics)
     Body {
         Spacer(Modifier.height(28.dp))
-        StepCaption("STEP 1 · ON THE TV")
-        Headline("Open “Add accessory”", Modifier.padding(top = 6.dp))
-        NumberedCard(listOf("Settings", "Remotes & Accessories", "Add accessory"), Modifier.padding(top = 16.dp))
-        Explanation("Names vary by TV. Look for Bluetooth or Accessories in Settings.", Modifier.padding(top = 12.dp))
+        StepCaption(stringResource(R.string.setup_step1_on_tv))
+        Headline(stringResource(R.string.setup_open_add_accessory), Modifier.padding(top = 6.dp))
+        AddAccessoryPath(Modifier.padding(top = 16.dp))
+        Explanation(stringResource(R.string.setup_names_vary), Modifier.padding(top = 12.dp))
         SetupRemote(onKey, Modifier.padding(top = 20.dp))
     }
-    SetupNote("Android will ask to make this phone visible.")
-    PrimaryAction("The TV is searching", onTvSearching)
+    SetupNote(stringResource(R.string.setup_visible_ask))
+    PrimaryAction(stringResource(R.string.setup_tv_is_searching), onTvSearching)
 }
 
 @Composable
 private fun ColumnScope.Waiting(phoneName: String?, onKey: (TvKey, KeyAction) -> Unit, onMakeVisibleAgain: () -> Unit, onBack: () -> Unit, onDiagnostics: () -> Unit) {
     // The TV lists the phone under its Bluetooth name, which the user may never have seen
     val name = phoneName?.takeIf { it.isNotBlank() }
-    TopRow(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack, stepsDone = 2, onDiagnostics = onDiagnostics)
+    TopRow(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onBack, stepsDone = 2, onDiagnostics = onDiagnostics)
     Body {
         Spacer(Modifier.height(28.dp))
-        StepCaption("STEP 2 · ON THE TV")
-        Headline(if (name != null) "Pick “$name” in the TV's list" else "Pick this phone in the TV's list", Modifier.padding(top = 6.dp))
+        StepCaption(stringResource(R.string.setup_step2_on_tv))
+        Headline(if (name != null) stringResource(R.string.setup_pick_name, name) else stringResource(R.string.setup_pick_phone), Modifier.padding(top = 6.dp))
         Explanation(
-            "Then check that the code on the TV matches the one Android shows on this phone, and accept on both. " +
-                "If nothing appears here, pull down the notifications and tap the pairing request.",
+            stringResource(R.string.setup_check_code),
             Modifier.padding(top = 10.dp)
         )
         SetupRemote(onKey, Modifier.padding(top = 20.dp))
@@ -530,9 +538,9 @@ private fun ColumnScope.Waiting(phoneName: String?, onKey: (TvKey, KeyAction) ->
         verticalAlignment = Alignment.CenterVertically
     ) {
         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.5.dp)
-        Text("Waiting for the TV…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.setup_waiting_tv), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    SecondaryAction("Don't see it? Make visible again", onMakeVisibleAgain)
+    SecondaryAction(stringResource(R.string.setup_visible_again), onMakeVisibleAgain)
 }
 
 @Composable
@@ -548,36 +556,36 @@ private fun ColumnScope.Done(tvName: String, onDone: () -> Unit) {
                     }
                 }
             }
-            Headline("Air mouse is ready", Modifier.padding(top = 24.dp))
-            Explanation("Linked to $tvName", Modifier.padding(top = 6.dp))
+            Headline(stringResource(R.string.setup_ready), Modifier.padding(top = 24.dp))
+            Explanation(stringResource(R.string.setup_linked_to, tvName), Modifier.padding(top = 6.dp))
         }
         NumberedCard(
-            listOf("Hold your thumb on the pad", "Point the phone; the pointer follows", "Lift your thumb to re-aim"),
+            listOf(stringResource(R.string.setup_tip_hold), stringResource(R.string.setup_tip_point), stringResource(R.string.setup_tip_lift)),
             Modifier.padding(top = 32.dp)
         )
     }
-    PrimaryAction("Try it", onDone)
+    PrimaryAction(stringResource(R.string.setup_try_it), onDone)
 }
 
 @Composable
 private fun ColumnScope.Unsupported(blocked: Boolean, onClose: () -> Unit, onDiagnostics: () -> Unit) {
-    TopRow(Icons.Default.Close, "Close", onClose, stepsDone = null)
+    TopRow(Icons.Default.Close, stringResource(R.string.close), onClose, stepsDone = null)
     Body {
         Headline(
-            if (blocked) "Another app is using the phone as a mouse" else "This phone can't be a Bluetooth mouse",
+            if (blocked) stringResource(R.string.setup_blocked_title) else stringResource(R.string.setup_unsupported_title),
             Modifier.padding(top = 24.dp)
         )
         Explanation(
             if (blocked) {
-                "Android lets one app at a time act as a Bluetooth mouse or keyboard. Close the other one, then set up the air mouse again."
+                stringResource(R.string.setup_blocked_body)
             } else {
-                "Its maker has turned this Bluetooth feature off. The remote still works as before, and Touchpad mode can move around the TV."
+                stringResource(R.string.setup_unsupported_body)
             },
             Modifier.padding(top = 10.dp)
         )
     }
-    PrimaryAction("Back to remote", onClose)
-    SecondaryAction("Copy diagnostics", onDiagnostics, Modifier.padding(top = 10.dp))
+    PrimaryAction(stringResource(R.string.setup_back_to_remote), onClose)
+    SecondaryAction(stringResource(R.string.setup_copy_diagnostics), onDiagnostics, Modifier.padding(top = 10.dp))
 }
 
 @Composable

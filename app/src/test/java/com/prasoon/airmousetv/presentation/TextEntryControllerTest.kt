@@ -56,11 +56,11 @@ class TextEntryControllerTest {
         }
     }
 
-    private class Rig(val tv: FakeTv, val errors: MutableList<String>, val controller: TextEntryController)
+    private class Rig(val tv: FakeTv, val errors: MutableList<TextEntryError>, val controller: TextEntryController)
 
     private fun TestScope.rig(configure: FakeTv.() -> Unit = {}): Rig {
         val tv = FakeTv().apply(configure)
-        val errors = mutableListOf<String>()
+        val errors = mutableListOf<TextEntryError>()
         return Rig(tv, errors, TextEntryController(backgroundScope, tv) { errors += it })
     }
 
@@ -125,7 +125,7 @@ class TextEntryControllerTest {
         r.controller.type("aéñ")
         pass()
 
-        assertEquals(listOf("Can't type: é ñ"), r.errors)
+        assertEquals(listOf(TextEntryError.CantType(listOf('é', 'ñ'))), r.errors)
     }
 
     @Test
@@ -147,7 +147,7 @@ class TextEntryControllerTest {
         r.controller.type("ab")
         pass()
 
-        assertEquals(listOf("Send failed: boom"), r.errors)
+        assertEquals(listOf(TextEntryError.SendFailed("boom")), r.errors)
         // The failed edit didn't move the baseline, so the next one starts from the same text
         assertEquals(listOf("edit '' -> 'a'", "edit '' -> 'ab'"), r.tv.log)
     }
@@ -155,7 +155,7 @@ class TextEntryControllerTest {
     @Test
     fun cancellingTheOwner_isNotASendFailure() = runTest {
         val tv = FakeTv().apply { behaviour = { _, _ -> awaitCancellation() } }
-        val errors = mutableListOf<String>()
+        val errors = mutableListOf<TextEntryError>()
         val scope = CoroutineScope(StandardTestDispatcher(testScheduler) + Job())
         val controller = TextEntryController(scope, tv) { errors += it }
         controller.begin("")
