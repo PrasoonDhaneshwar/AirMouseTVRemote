@@ -93,6 +93,8 @@ import com.prasoon.airmousetv.ui.theme.Offline
 import com.prasoon.airmousetv.ui.theme.OfflineText
 import com.prasoon.airmousetv.ui.theme.ScreenBlack
 import com.prasoon.airmousetv.ui.theme.SheetSurface
+import com.prasoon.airmousetv.R
+import androidx.compose.ui.res.stringResource
 
 /**
  * Shown while connecting to a TV. One drawing of the TV stays in place while what is on it changes:
@@ -134,7 +136,7 @@ private fun PairingContent(
     // for the length of the fade. It keeps drawing the last pairing state: the live one has already been
     // reset, and the tick would turn into a spinner for a quarter of a second on its way out
     val state = rememberLastNonNull(uiState.takeIf { it.mode is RemoteMode.Pairing }) ?: uiState
-    val tvName = rememberLastNonNull((state.mode as? RemoteMode.Pairing)?.tv)?.displayName ?: "TV"
+    val tvName = rememberLastNonNull((state.mode as? RemoteMode.Pairing)?.tv)?.displayName ?: stringResource(R.string.tv_fallback_name)
     val step = when {
         state.paired -> PairingStep.PAIRED
         state.awaitingCode -> PairingStep.CODE
@@ -160,7 +162,7 @@ private fun PairingContent(
                     enabled = step != PairingStep.PAIRED,
                     modifier = Modifier.size(48.dp).alpha(if (step == PairingStep.PAIRED) 0f else 1f)
                 ) {
-                    Icon(Icons.Default.Close, contentDescription = "Cancel pairing")
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.pairing_cancel))
                 }
             }
             AnimatedContent(
@@ -171,9 +173,9 @@ private fun PairingContent(
             ) { shown ->
                 when (shown) {
                     PairingStep.CONNECTING -> TvMessage(
-                        title = "Connecting to\n$tvName",
+                        title = stringResource(R.string.pairing_connecting, tvName),
                         // Not "a code will appear": a TV that already trusts this phone shows none
-                        body = "A code appears on the TV the first time."
+                        body = stringResource(R.string.pairing_code_first_time)
                     ) {
                         CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
                     }
@@ -189,8 +191,8 @@ private fun PairingContent(
                     PairingStep.FAILED -> Column(Modifier.fillMaxSize()) {
                         TvMessage(
                             // Covers every way an attempt can end, from no answer to the TV turning it down; the line below says which
-                            title = "Couldn't connect to\n$tvName",
-                            body = state.error ?: "Make sure it's on and on the same Wi-Fi as this phone.",
+                            title = stringResource(R.string.pairing_failed, tvName),
+                            body = state.error ?: stringResource(R.string.pairing_failed_body),
                             modifier = Modifier.weight(1f)
                         ) {
                             Box(Modifier.size(44.dp).background(Amber.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
@@ -198,8 +200,8 @@ private fun PairingContent(
                             }
                         }
                         Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            PrimaryAction("Try again", onRetry)
-                            SecondaryAction("Back to list", onCancel)
+                            PrimaryAction(stringResource(R.string.try_again), onRetry)
+                            SecondaryAction(stringResource(R.string.pairing_back_to_list), onCancel)
                         }
                     }
                     PairingStep.PAIRED -> Paired(tvName, offerAirMouse = state.pairedOffer, onAirMouseOffer = onAirMouseOffer)
@@ -285,7 +287,7 @@ private fun EnterCode(
             TvDrawing { CodeOnTv() }
             Spacer(Modifier.height(22.dp))
         }
-        Text("Type the code shown\non $tvName", style = pairingTitle, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
+        Text(stringResource(R.string.pairing_type_code, tvName), style = pairingTitle, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
         Spacer(Modifier.height(26.dp))
         CodeField(code = code, rejected = rejected, onCodeChange = onCodeChange, screenWidth = screenWidth)
         Spacer(Modifier.height(14.dp))
@@ -296,7 +298,7 @@ private fun EnterCode(
             }
         } else {
             Text(
-                "Connects as soon as all $PAIRING_CODE_LENGTH are in",
+                stringResource(R.string.pairing_auto_connect, PAIRING_CODE_LENGTH),
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -338,6 +340,7 @@ private fun CodeField(code: String, rejected: Boolean, onCodeChange: (String) ->
 
     // Six boxes, the gaps between them, and one more gap splitting the code into two threes
     val gaps = CODE_BOX_GAP * (PAIRING_CODE_LENGTH + 1)
+    val progress = stringResource(R.string.pairing_code_progress, code.length, PAIRING_CODE_LENGTH)
     val boxWidth = minOf(CODE_BOX_WIDTH, (screenWidth - 32.dp - gaps) / PAIRING_CODE_LENGTH)
 
     BasicTextField(
@@ -360,7 +363,7 @@ private fun CodeField(code: String, rejected: Boolean, onCodeChange: (String) ->
             Row(
                 modifier = Modifier
                     .offset { IntOffset(shake.value.dp.roundToPx(), 0) }
-                    .semantics { contentDescription = "Pairing code, ${code.length} of $PAIRING_CODE_LENGTH entered" }
+                    .semantics { contentDescription = progress }
                     .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {
                         focusRequester.requestFocus()
                         keyboard?.show()
@@ -458,9 +461,9 @@ private fun Paired(tvName: String, offerAirMouse: Boolean, onAirMouseOffer: (set
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Paired", style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp, letterSpacing = 0.sp))
+                Text(stringResource(R.string.pairing_paired), style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp, letterSpacing = 0.sp))
                 Text(
-                    "$tvName is ready",
+                    stringResource(R.string.pairing_ready, tvName),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -542,20 +545,20 @@ private fun AirMouseOfferCard(tvName: String, onAnswer: (setUp: Boolean) -> Unit
             }
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Try the air mouse", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                    Text(stringResource(R.string.pairing_try_air_mouse), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
                     ProChip()
                 }
                 Text(
-                    "Point your phone at $tvName and a pointer follows your hand.",
+                    stringResource(R.string.pairing_try_air_mouse_body, tvName),
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
-        PrimaryAction("Set up air mouse", { onAnswer(true) })
+        PrimaryAction(stringResource(R.string.set_up_air_mouse), { onAnswer(true) })
         TextButton(onClick = { onAnswer(false) }, modifier = Modifier.fillMaxWidth().height(44.dp)) {
             Text(
-                "Go to the remote",
+                stringResource(R.string.pairing_go_to_remote),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

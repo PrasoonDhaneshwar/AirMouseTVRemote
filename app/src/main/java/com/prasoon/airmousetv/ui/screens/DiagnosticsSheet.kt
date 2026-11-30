@@ -47,6 +47,8 @@ import com.prasoon.airmousetv.ui.theme.SheetSurface
 import com.prasoon.airmousetv.ui.theme.SurfaceMid
 import com.prasoon.airmousetv.ui.theme.Teal
 import com.prasoon.airmousetv.ui.theme.TextSecondary
+import com.prasoon.airmousetv.R
+import androidx.compose.ui.res.stringResource
 
 /** Light enough on the sheet to read as the list's main text, a step under white. */
 private val ListText = Color(0xFFE6E9ED)
@@ -84,23 +86,22 @@ private fun DiagnosticsContent(report: String, maxEvents: Int, tvName: String, o
     ) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
-                "Send diagnostics",
+                stringResource(R.string.send_diagnostics),
                 style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
                 modifier = Modifier.weight(1f)
             )
             Text(tvName, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(
-            "A record of what the TV did lately, to find out why something didn't work. " +
-                "Nothing leaves your phone until you pick an app to send it with.",
+            stringResource(R.string.diagnostics_intro),
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
             color = TextSecondary
         )
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Included(Icons.Default.Check, Teal, "The TV's model and its address on your Wi-Fi", ListText)
-            Included(Icons.Default.Check, Teal, "The apps the TV showed, and the buttons you pressed", ListText)
-            Included(Icons.Default.Check, Teal, "Connection, volume and voice events", ListText)
-            Included(Icons.Default.Block, Muted, "Nothing you typed or said", TextSecondary)
+            Included(Icons.Default.Check, Teal, stringResource(R.string.diagnostics_has_model), ListText)
+            Included(Icons.Default.Check, Teal, stringResource(R.string.diagnostics_has_apps), ListText)
+            Included(Icons.Default.Check, Teal, stringResource(R.string.diagnostics_has_events), ListText)
+            Included(Icons.Default.Block, Muted, stringResource(R.string.diagnostics_has_nothing_typed), TextSecondary)
         }
         // Both ways scrollable: log lines are long, and wrapping them would make the times hard to scan
         Box(
@@ -113,13 +114,13 @@ private fun DiagnosticsContent(report: String, maxEvents: Int, tvName: String, o
         ) {
             Text(report, fontFamily = FontFamily.Monospace, fontSize = 10.5.sp, lineHeight = 17.sp, color = Muted, softWrap = false)
         }
-        Text("The last $maxEvents events · scroll to read all", fontSize = 12.sp, color = Muted)
+        Text(stringResource(R.string.diagnostics_last_events, maxEvents), fontSize = 12.sp, color = Muted)
         Button(onClick = onSend, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(16.dp)) {
             Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(20.dp))
-            Text("Send", fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp))
+            Text(stringResource(R.string.diagnostics_send), fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp))
         }
         TextButton(onClick = onCopy, modifier = Modifier.fillMaxWidth()) {
-            Text("Copy instead", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = TextSecondary)
+            Text(stringResource(R.string.diagnostics_copy), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = TextSecondary)
         }
     }
 }

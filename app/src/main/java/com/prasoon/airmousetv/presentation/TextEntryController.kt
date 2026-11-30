@@ -74,6 +74,13 @@ private sealed interface TextAction {
     object Enter : TextAction
 }
 
+/** Why typing on the TV went wrong. The caller words it for the user, which keeps this class free of Android. */
+internal sealed interface TextEntryError {
+    /** Characters the remote protocol has no key for. */
+    data class CantType(val chars: List<Char>) : TextEntryError
+    data class SendFailed(val reason: String?) : TextEntryError
+}
+
 /**
  * Makes the TV's focused text field follow the text the user types on the phone.
  *
@@ -98,7 +105,7 @@ private sealed interface TextAction {
 internal class TextEntryController(
     scope: CoroutineScope,
     private val tv: TvTextPort,
-    private val onError: (String) -> Unit,
+    private val onError: (TextEntryError) -> Unit,
 ) {
     private val actions = Channel<TextAction>(Channel.UNLIMITED)
 
@@ -209,7 +216,7 @@ internal class TextEntryController(
                         tvText = action.text
                         lastSent = action.text
                         if (skipped.isNotEmpty()) {
-                            onError("Can't type: ${skipped.distinct().joinToString(" ")}")
+                            onError(TextEntryError.CantType(skipped.distinct()))
                         }
                         if (tv.hasTextSession) {
                             settleCheckDue = true
@@ -228,7 +235,7 @@ internal class TextEntryController(
                 throw e  // the owner is going away; not a send failure
             } catch (e: Exception) {
                 Log.e(TAG, "text action failed", e)
-                onError("Send failed: ${e.message}")
+                onError(TextEntryError.SendFailed(e.message))
             }
         }
     }

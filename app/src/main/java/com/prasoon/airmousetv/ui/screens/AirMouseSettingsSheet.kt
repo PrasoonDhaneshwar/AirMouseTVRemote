@@ -50,6 +50,8 @@ import com.prasoon.airmousetv.ui.theme.AirMouseTVRemoteTheme
 import com.prasoon.airmousetv.ui.theme.Faint
 import com.prasoon.airmousetv.ui.theme.PadSurface
 import kotlinx.coroutines.delay
+import com.prasoon.airmousetv.R
+import androidx.compose.ui.res.stringResource
 
 /** What the settings sheet tells the rest of the app. */
 internal class AirSettingsActions(
@@ -81,58 +83,58 @@ private fun AirMouseSettingsContent(air: AirMouseUiState, tvName: String, action
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Text("Air mouse settings", style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold))
+        Text(stringResource(R.string.air_mouse_settings), style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold))
 
         SettingSlider(
-            title = "Sensitivity",
+            title = stringResource(R.string.settings_sensitivity),
             value = settings.sensitivity,
             valueLabel = when {
-                settings.sensitivity < 0.34f -> "Precise"
-                settings.sensitivity > 0.66f -> "Fast"
-                else -> "Medium"
+                settings.sensitivity < 0.34f -> stringResource(R.string.settings_precise)
+                settings.sensitivity > 0.66f -> stringResource(R.string.settings_fast)
+                else -> stringResource(R.string.settings_medium)
             },
-            lowLabel = "Precise",
-            highLabel = "Fast",
+            lowLabel = stringResource(R.string.settings_precise),
+            highLabel = stringResource(R.string.settings_fast),
             onChange = { actions.onChange(settings.copy(sensitivity = it)) }
         )
         // Only the gyroscope is smoothed; a finger on a mouse pad is steady enough by itself
         if (air.hasGyroscope) {
             SettingSlider(
-                title = "Smooth Air",
+                title = stringResource(R.string.settings_smooth_air),
                 value = settings.smoothAir,
                 valueLabel = when {
-                    settings.smoothAir < 0.34f -> "Quicker"
-                    settings.smoothAir > 0.66f -> "More steady"
-                    else -> "Balanced"
+                    settings.smoothAir < 0.34f -> stringResource(R.string.settings_quicker)
+                    settings.smoothAir > 0.66f -> stringResource(R.string.settings_more_steady)
+                    else -> stringResource(R.string.settings_balanced)
                 },
-                lowLabel = "Quicker",
-                highLabel = "Steadier",
+                lowLabel = stringResource(R.string.settings_quicker),
+                highLabel = stringResource(R.string.settings_steadier),
                 onChange = { actions.onChange(settings.copy(smoothAir = it)) }
             )
             Calibrate(air.calibrating, air.calibrated, actions.onCalibrate)
             VolumeButtonsChoice(settings.volumeButtons) { actions.onChange(settings.copy(volumeButtons = it)) }
         }
         SettingSlider(
-            title = "Scroll speed",
+            title = stringResource(R.string.settings_scroll_speed),
             value = settings.scrollSpeed,
             valueLabel = when {
-                settings.scrollSpeed < 0.34f -> "Slow"
-                settings.scrollSpeed > 0.66f -> "Fast"
-                else -> "Medium"
+                settings.scrollSpeed < 0.34f -> stringResource(R.string.settings_slow)
+                settings.scrollSpeed > 0.66f -> stringResource(R.string.settings_fast)
+                else -> stringResource(R.string.settings_medium)
             },
-            lowLabel = "Slower",
-            highLabel = "Faster",
+            lowLabel = stringResource(R.string.settings_slower),
+            highLabel = stringResource(R.string.settings_faster),
             onChange = { actions.onChange(settings.copy(scrollSpeed = it)) }
         )
         ScrollWithChoice(settings.scrollWith) { actions.onChange(settings.copy(scrollWith = it)) }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Linked TV", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("$tvName · Bluetooth", style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.settings_linked_tv), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.settings_linked_bluetooth, tvName), style = MaterialTheme.typography.bodyLarge)
             }
             TextButton(onClick = actions.onUnlink) {
-                Text("Unlink", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.settings_unlink), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleSmall)
             }
         }
     }
@@ -203,27 +205,27 @@ private fun Calibrate(calibrating: Boolean, calibrated: Boolean?, onCalibrate: (
                 color = MaterialTheme.colorScheme.primary
             )
             Column(Modifier.weight(1f)) {
-                Text("Lay the phone flat", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.settings_lay_flat), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "On a table, screen up, and don't touch it.",
+                    stringResource(R.string.settings_lay_flat_body),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         } else {
             Column(Modifier.weight(1f)) {
-                Text("Calibrate", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.settings_calibrate), style = MaterialTheme.typography.titleMedium)
                 Text(
                     when (calibrated) {
-                        true -> "Done. The pointer should stay put now."
-                        false -> "The phone moved. Lay it flat on a table and try again."
-                        null -> "Use if the pointer drifts on its own"
+                        true -> stringResource(R.string.settings_calibrated)
+                        false -> stringResource(R.string.settings_calibrate_moved)
+                        null -> stringResource(R.string.settings_calibrate_hint)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (calibrated == false) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             OutlinedButton(onClick = onCalibrate, modifier = Modifier.height(40.dp), shape = MaterialTheme.shapes.small) {
-                Text(if (calibrated == false) "Try again" else "Start", style = MaterialTheme.typography.titleSmall)
+                Text(if (calibrated == false) stringResource(R.string.try_again) else stringResource(R.string.settings_start), style = MaterialTheme.typography.titleSmall)
             }
         }
     }
@@ -233,16 +235,16 @@ private fun Calibrate(calibrating: Boolean, calibrated: Boolean?, onCalibrate: (
 private fun VolumeButtonsChoice(selected: VolumeButtons, onSelect: (VolumeButtons) -> Unit) {
     Column {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Volume buttons", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.settings_volume_buttons), style = MaterialTheme.typography.titleMedium)
             Text(
-                "· while air pointing is on",
+                stringResource(R.string.settings_volume_buttons_note),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         Column(Modifier.selectableGroup()) {
-            VolumeOption("Vol + clicks, Vol − is Back", selected == VolumeButtons.CLICK_AND_BACK) { onSelect(VolumeButtons.CLICK_AND_BACK) }
-            VolumeOption("Swapped: Vol − clicks, Vol + is Back", selected == VolumeButtons.SWAPPED) { onSelect(VolumeButtons.SWAPPED) }
-            VolumeOption("Change the TV's volume", selected == VolumeButtons.TV_VOLUME) { onSelect(VolumeButtons.TV_VOLUME) }
+            VolumeOption(stringResource(R.string.settings_volume_click_back), selected == VolumeButtons.CLICK_AND_BACK) { onSelect(VolumeButtons.CLICK_AND_BACK) }
+            VolumeOption(stringResource(R.string.settings_volume_swapped), selected == VolumeButtons.SWAPPED) { onSelect(VolumeButtons.SWAPPED) }
+            VolumeOption(stringResource(R.string.settings_volume_tv), selected == VolumeButtons.TV_VOLUME) { onSelect(VolumeButtons.TV_VOLUME) }
         }
     }
 }
@@ -251,15 +253,15 @@ private fun VolumeButtonsChoice(selected: VolumeButtons, onSelect: (VolumeButton
 private fun ScrollWithChoice(selected: ScrollWith, onSelect: (ScrollWith) -> Unit) {
     Column {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Scroll with", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.settings_scroll_with), style = MaterialTheme.typography.titleMedium)
             Text(
-                "· two fingers and the strips",
+                stringResource(R.string.settings_scroll_with_note),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         Column(Modifier.selectableGroup()) {
-            VolumeOption("TV keys: smooth in most TV apps", selected == ScrollWith.TV_KEYS) { onSelect(ScrollWith.TV_KEYS) }
-            VolumeOption("Mouse wheel: for browsers and maps", selected == ScrollWith.MOUSE_WHEEL) { onSelect(ScrollWith.MOUSE_WHEEL) }
+            VolumeOption(stringResource(R.string.settings_scroll_tv_keys), selected == ScrollWith.TV_KEYS) { onSelect(ScrollWith.TV_KEYS) }
+            VolumeOption(stringResource(R.string.settings_scroll_wheel), selected == ScrollWith.MOUSE_WHEEL) { onSelect(ScrollWith.MOUSE_WHEEL) }
         }
     }
 }

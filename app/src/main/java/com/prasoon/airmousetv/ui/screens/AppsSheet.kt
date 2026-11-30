@@ -73,6 +73,8 @@ import com.prasoon.airmousetv.ui.theme.Muted
 import com.prasoon.airmousetv.ui.theme.SheetSurface
 import com.prasoon.airmousetv.ui.theme.SurfaceHigh
 import com.prasoon.airmousetv.ui.theme.SurfaceMid
+import com.prasoon.airmousetv.R
+import androidx.compose.ui.res.stringResource
 
 /** Tiles across the sheet: four fit a 320 dp phone with the sheet's margins. */
 private const val TILES_PER_ROW = 4
@@ -128,27 +130,27 @@ private fun AppsContent(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(verticalAlignment = Alignment.Bottom) {
-            Text("Apps", style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.apps_title), style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
             Text(tvName, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (recent.isNotEmpty()) {
-            SectionLabel("RECENT")
+            SectionLabel(stringResource(R.string.apps_recent))
             TileGrid(recent) { app ->
                 AppTile(app, onTv = app.pkg == onTv, onClick = { open(app) }, menu = { close ->
-                    DropdownMenuItem(text = { Text("Rename") }, onClick = { close(); renaming = app })
-                    DropdownMenuItem(text = { Text("Remove from recent") }, onClick = { close(); actions.onRemove(app.pkg) })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.apps_rename)) }, onClick = { close(); renaming = app })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.apps_remove)) }, onClick = { close(); actions.onRemove(app.pkg) })
                 })
             }
         }
         if (popular.isNotEmpty()) {
-            SectionLabel("POPULAR")
+            SectionLabel(stringResource(R.string.apps_popular))
             TileGrid(popular) { app -> AppTile(app, onTv = app.pkg == onTv, onClick = { open(app) }) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(Icons.Outlined.Info, contentDescription = null, tint = Muted, modifier = Modifier.padding(top = 1.dp).size(16.dp))
             Text(
-                if (recent.isEmpty()) "Apps you open on the TV will show up here, newest first."
-                else "The TV doesn't share its full app list, so this shows the apps you've opened on it, plus popular ones.",
+                if (recent.isEmpty()) stringResource(R.string.apps_empty)
+                else stringResource(R.string.apps_explain),
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 17.sp),
                 color = Muted
             )
@@ -196,6 +198,7 @@ private fun AppTile(
     var menuOpen by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     val shape = RoundedCornerShape(16.dp)
+    val description = if (onTv) stringResource(R.string.apps_on_tv_now, app.name) else app.name
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp),
@@ -203,8 +206,8 @@ private fun AppTile(
             .width(72.dp)
             .clip(RoundedCornerShape(12.dp))
             .combinedClickable(
-                onClickLabel = "Open on the TV",
-                onLongClickLabel = if (menu != null) "Rename or remove" else null,
+                onClickLabel = stringResource(R.string.apps_open_label),
+                onLongClickLabel = if (menu != null) stringResource(R.string.apps_menu_label) else null,
                 onLongClick = menu?.let {
                     {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -214,7 +217,7 @@ private fun AppTile(
                 onClick = onClick
             )
             .clearAndSetSemantics {
-                contentDescription = if (onTv) "${app.name}, on the TV now" else app.name
+                contentDescription = description
             }
             .padding(vertical = 4.dp)
     ) {
@@ -245,7 +248,7 @@ private fun AppTile(
             textAlign = TextAlign.Center
         )
         if (onTv) {
-            Text("ON TV", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.4.sp), color = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.apps_on_tv_badge), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.4.sp), color = MaterialTheme.colorScheme.primary)
         }
     }
 }
@@ -260,7 +263,7 @@ private fun RenameDialog(app: TvApp, onRename: (String) -> Unit, onDismiss: () -
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Rename app") },
+        title = { Text(stringResource(R.string.apps_rename_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -271,11 +274,11 @@ private fun RenameDialog(app: TvApp, onRename: (String) -> Unit, onDismiss: () -
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { save() })
                 )
-                Text("Leave it empty to use the app's own name.", style = MaterialTheme.typography.bodySmall, color = Muted)
+                Text(stringResource(R.string.apps_rename_hint), style = MaterialTheme.typography.bodySmall, color = Muted)
             }
         },
-        confirmButton = { TextButton(onClick = save) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        confirmButton = { TextButton(onClick = save) { Text(stringResource(R.string.apps_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
     )
 }
 
@@ -297,9 +300,9 @@ internal fun AppLaunchCard(launch: AppLaunch?, tvName: String, onDismiss: () -> 
         val card = shown ?: return@AnimatedVisibility
         val name = card.app.name
         val (title, detail) = when (card.stage) {
-            AppLaunch.Stage.OPENING -> "Opening $name" to "on $tvName"
-            AppLaunch.Stage.NOT_INSTALLED -> "$name isn't on this TV" to "Its Play Store page is open on the TV."
-            AppLaunch.Stage.DID_NOT_OPEN -> "$name didn't open" to "Open it on the TV. Apps from outside the Play Store may not open from the phone."
+            AppLaunch.Stage.OPENING -> stringResource(R.string.apps_opening, name) to stringResource(R.string.apps_opening_on, tvName)
+            AppLaunch.Stage.NOT_INSTALLED -> stringResource(R.string.apps_not_installed, name) to stringResource(R.string.apps_not_installed_body)
+            AppLaunch.Stage.DID_NOT_OPEN -> stringResource(R.string.apps_did_not_open, name) to stringResource(R.string.apps_did_not_open_body)
         }
         val shape = RoundedCornerShape(20.dp)
         Row(
@@ -311,7 +314,7 @@ internal fun AppLaunchCard(launch: AppLaunch?, tvName: String, onDismiss: () -> 
                 .clip(shape)
                 .background(SheetSurface)
                 .border(1.dp, SurfaceHigh, shape)
-                .clickable(onClickLabel = "Close", role = Role.Button, onClick = onDismiss)
+                .clickable(onClickLabel = stringResource(R.string.close), role = Role.Button, onClick = onDismiss)
                 .semantics { liveRegion = LiveRegionMode.Polite }
                 .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {

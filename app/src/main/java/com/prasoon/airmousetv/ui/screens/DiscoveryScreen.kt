@@ -91,6 +91,9 @@ import com.prasoon.airmousetv.ui.theme.PadSurface
 import com.prasoon.airmousetv.ui.theme.SurfaceHigh
 import com.prasoon.airmousetv.ui.theme.SurfaceMid
 import kotlinx.coroutines.awaitCancellation
+import com.prasoon.airmousetv.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 
 /** Lists TVs found on the network. Tapping a row connects to it ([onTvSelected]). */
 @Composable
@@ -173,8 +176,8 @@ private fun DiscoveryContent(
         if (nothingFound) {
             NothingFound(Modifier.weight(1f))
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                PrimaryAction("Scan again", onRefresh)
-                SecondaryAction("Add by IP address", { showAddDialog = true })
+                PrimaryAction(stringResource(R.string.discovery_scan_again), onRefresh)
+                SecondaryAction(stringResource(R.string.discovery_add_by_ip), { showAddDialog = true })
             }
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
@@ -195,7 +198,7 @@ private fun DiscoveryContent(
                 // More may still turn up: the scan isn't over
                 if (scanning) item(key = "scanning") { ScanningRow(Modifier.animateItem()) }
             }
-            SecondaryAction("Add by IP address", { showAddDialog = true }, enabled = !checking)
+            SecondaryAction(stringResource(R.string.discovery_add_by_ip), { showAddDialog = true }, enabled = !checking)
         }
     }
 
@@ -229,10 +232,10 @@ private fun Header(
         Column(Modifier.weight(1f)) {
             Text(
                 text = when {
-                    checking -> "Checking TV"
-                    scanning -> "Looking for TVs"
-                    found > 0 -> "Tap your TV"
-                    else -> "No TVs found"
+                    checking -> stringResource(R.string.discovery_checking_tv)
+                    scanning -> stringResource(R.string.discovery_looking)
+                    found > 0 -> stringResource(R.string.discovery_tap_your_tv)
+                    else -> stringResource(R.string.discovery_none)
                 },
                 // Sized so the longest headline, "Looking for TVs", stays on one line on a 360 dp wide phone
                 style = MaterialTheme.typography.headlineMedium.copy(fontSize = 24.sp, letterSpacing = 0.sp),
@@ -240,17 +243,16 @@ private fun Header(
             )
             Text(
                 text = when {
-                    checking && slow -> "Taking a while. Press Back to stop."
-                    checking -> "Making sure it's awake."
-                    found == 0 && tvStarting -> "Your TV is on the network but still starting up. It will appear here by itself."
+                    checking && slow -> stringResource(R.string.discovery_slow)
+                    checking -> stringResource(R.string.discovery_waking)
+                    found == 0 && tvStarting -> stringResource(R.string.discovery_starting)
                     found == 0 && tvOffNetwork ->
-                        "Your TV isn't answering on this Wi-Fi. If it just restarted, check it joined the same network as your phone."
-                    scanning && found > 0 -> "Tap your TV to connect."
-                    scanning -> "They appear here as they're found."
-                    found == 1 -> "1 TV on this Wi-Fi."
-                    found > 1 -> "$found TVs on this Wi-Fi."
+                        stringResource(R.string.discovery_off_network)
+                    scanning && found > 0 -> stringResource(R.string.discovery_tap_to_connect)
+                    scanning -> stringResource(R.string.discovery_appear)
+                    found > 0 -> pluralStringResource(R.plurals.discovery_found, found, found)
                     // The app keeps sweeping while the list is empty, so a TV that finishes starting appears by itself
-                    else -> "Still watching. A TV that just switched on can take up to a minute to appear."
+                    else -> stringResource(R.string.discovery_still_watching)
                 },
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -282,12 +284,12 @@ private fun ErrorCard(message: String, onScanAgain: () -> Unit, onDismiss: () ->
             Column(Modifier.weight(1f)) {
                 Text(message, style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = onScanAgain, contentPadding = PaddingValues(horizontal = 2.dp)) {
-                    Text("Scan again", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = AmberText)
+                    Text(stringResource(R.string.discovery_scan_again), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = AmberText)
                 }
             }
             IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
                 Icon(
-                    Icons.Default.Close, contentDescription = "Dismiss",
+                    Icons.Default.Close, contentDescription = stringResource(R.string.discovery_dismiss),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp)
                 )
             }
@@ -319,15 +321,15 @@ private fun NothingFound(modifier: Modifier = Modifier) {
             Icon(Icons.Default.Tv, contentDescription = null, tint = hint, modifier = Modifier.size(56.dp))
         }
         Text(
-            "If it still doesn't show up, check:",
+            stringResource(R.string.discovery_check),
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
             color = hint,
             modifier = Modifier.padding(bottom = 12.dp)
         )
         listOf(
-            "The TV is switched on",
-            "The phone and TV are on the same Wi-Fi (if your router has separate 2.4 and 5 GHz networks, use the TV's)",
-            "Guest or office Wi-Fi may hide the TV"
+            stringResource(R.string.discovery_check_on),
+            stringResource(R.string.discovery_check_wifi),
+            stringResource(R.string.discovery_check_guest)
         ).forEachIndexed { index, check ->
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
             Row(
@@ -352,11 +354,11 @@ private fun AddByIpDialog(onAdd: (String) -> Unit, onDismiss: () -> Unit) {
     val address = parseIpv4(text)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add TV by IP address") },
+        title = { Text(stringResource(R.string.discovery_add_title)) },
         text = {
             Column {
                 Text(
-                    "Find it on the TV under Settings > Network, then enter it here.",
+                    stringResource(R.string.discovery_add_body),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -364,7 +366,7 @@ private fun AddByIpDialog(onAdd: (String) -> Unit, onDismiss: () -> Unit) {
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
-                    label = { Text("IP address") },
+                    label = { Text(stringResource(R.string.discovery_ip_label)) },
                     placeholder = { Text("192.168.1.20") },
                     singleLine = true,
                     isError = text.isNotBlank() && address == null,
@@ -374,9 +376,9 @@ private fun AddByIpDialog(onAdd: (String) -> Unit, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = { address?.let(onAdd) }, enabled = address != null) { Text("Connect") }
+            TextButton(onClick = { address?.let(onAdd) }, enabled = address != null) { Text(stringResource(R.string.discovery_connect)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
     )
 }
 
@@ -429,7 +431,7 @@ private fun SpinningRefreshIcon() {
 private fun RefreshIcon(rotation: () -> Float = { 0f }) {
     Icon(
         Icons.Default.Refresh,
-        contentDescription = "Scan again",
+        contentDescription = stringResource(R.string.discovery_scan_again),
         modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = rotation() }
     )
 }
@@ -468,7 +470,7 @@ private fun TvRow(tv: DiscoveredTv, checking: Boolean, slow: Boolean, enabled: B
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    if (checking) (if (slow) "Still trying to reach it…" else "Checking it's on…") else tv.host,
+                    if (checking) (if (slow) stringResource(R.string.discovery_still_trying) else stringResource(R.string.discovery_checking_on)) else tv.host,
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
                     color = hint
                 )

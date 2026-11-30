@@ -1,5 +1,6 @@
 package com.prasoon.airmousetv.presentation
 
+import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.ViewModel
@@ -62,6 +63,8 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 import javax.inject.Inject
+import com.prasoon.airmousetv.R
+import dagger.hilt.android.qualifiers.ApplicationContext
 
 private const val TAG = "RemoteViewModel"
 
@@ -152,6 +155,7 @@ private val DiscoveredTv.airMouseKeys: List<String> get() = tvLinkKeys(name, fri
  */
 @HiltViewModel
 class RemoteViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val repository: RemoteRepository,
     private val remoteSession: RemoteSessionManager,
     private val lastTvStore: LastTvStore,
@@ -178,7 +182,13 @@ class RemoteViewModel @Inject constructor(
     private val textEntry = TextEntryController(
         scope = viewModelScope,
         tv = SessionTvTextPort(repository, remoteSession),
-        onError = { message -> _uiState.value = _uiState.value.copy(error = message) }
+        onError = { error ->
+            val message = when (error) {
+                is TextEntryError.CantType -> context.getString(R.string.error_cant_type, error.chars.joinToString(" "))
+                is TextEntryError.SendFailed -> context.getString(R.string.error_send_failed, error.reason)
+            }
+            _uiState.value = _uiState.value.copy(error = message)
+        }
     )
 
     /** The voice search behind the Ask key. */
@@ -247,7 +257,7 @@ class RemoteViewModel @Inject constructor(
             val ok = tryReconnect(tv)
             // On success the Connected state moves us to the remote screen
             if (!ok && _uiState.value.mode is RemoteMode.Pairing) {
-                returnToDiscovery(error = "Couldn't reach ${tv.displayName} at ${tv.host}. Pick it below to reconnect.")
+                returnToDiscovery(error = context.getString(R.string.error_unreachable_reconnect, tv.displayName, tv.host))
             }
         }
     }
@@ -280,11 +290,10 @@ class RemoteViewModel @Inject constructor(
             lastHeardAt = remoteSession.lastHeardAt,
             lastPowerAt = remoteSession.lastPowerAt
         )
-        if (!afterPowerOff || remoteSession.isReachable(tv.host)) return "Connection to TV lost"
+        if (!afterPowerOff || remoteSession.isReachable(tv.host)) return context.getString(R.string.error_connection_lost)
         remoteSession.note("TV left the network after switching off; it can't be woken from the app")
         wakeSupportStore.setCannotWake(tv.name, true)
-        return "${tv.displayName} left the network when it switched off, so the app can't turn it back on. " +
-            "Use the TV's own remote. To wake it from the app, turn on network standby in the TV's power settings."
+        return context.getString(R.string.error_left_network, tv.displayName)
     }
 
     /**
@@ -621,7 +630,7 @@ class RemoteViewModel @Inject constructor(
      * shouldn't have to delete six characters before trying again.
      */
     private fun showCodeRejected() {
-        _uiState.value = _uiState.value.copy(codeRejected = true, error = "That code didn't match. Try again.")
+        _uiState.value = _uiState.value.copy(codeRejected = true, error = context.getString(R.string.error_wrong_code))
         viewModelScope.launch {
             delay(CODE_REJECTED_SHOWN_MS)
             if (_uiState.value.codeRejected) {
@@ -653,7 +662,7 @@ class RemoteViewModel @Inject constructor(
             if (!reachable) {
                 // Not removed here: one failed tap can be a dropped packet between Wi-Fi bands. A TV that is
                 // really gone is dropped by the liveness checks, after repeated misses.
-                val message = "${tv.displayName} didn't answer. Check it's on and on the same Wi-Fi band, then tap it again."
+                val message = context.getString(R.string.error_no_answer, tv.displayName)
                 _uiState.value = _uiState.value.copy(isCheckingTv = false, isCheckSlow = false, error = message)
                 // A retry from the pairing screen: show the list again, where the TV can be tapped once more
                 if (_uiState.value.mode is RemoteMode.Pairing) returnToDiscovery(error = message)
@@ -679,7 +688,7 @@ class RemoteViewModel @Inject constructor(
                     failConnect(tv, stuckPairingMessage(tv), removeTv = false)
                     return@launch
                 }
-                failConnect(tv, if (e is TvUnreachableException) e.message else "Connection failed: ${e.message}", removeTv = e is TvUnreachableException)
+                failConnect(tv, if (e is TvUnreachableException) context.getString(R.string.error_unreachable, tv.host) else context.getString(R.string.error_connection_failed, e.message), removeTv = e is TvUnreachableException)
                 return@launch
             }
 
@@ -697,11 +706,11 @@ class RemoteViewModel @Inject constructor(
                     null -> failConnect(
                         tv,
                         if (remoteSession.isPairingPortStuck(tv.host)) stuckPairingMessage(tv)
-                        else "${tv.displayName} didn't respond. Make sure it is on, then try again.",
+                        else context.getString(R.string.error_no_response, tv.displayName),
                         removeTv = false
                     )
                     is ConnectionState.Error -> failConnect(tv, outcome.message, removeTv = false)
-                    ConnectionState.Disconnected -> failConnect(tv, "Lost the connection to ${tv.displayName}.", removeTv = false)
+                    ConnectionState.Disconnected -> failConnect(tv, context.getString(R.string.error_lost_connection, tv.displayName), removeTv = false)
                     else -> Unit
                 }
             }
@@ -723,13 +732,13 @@ class RemoteViewModel @Inject constructor(
         } else {
             _uiState.value = _uiState.value.copy(
                 awaitingCode = false, pairingCode = "", codeRejected = false,
-                error = message ?: "Couldn't connect to ${tv.displayName}."
+                error = message ?: context.getString(R.string.error_could_not_connect, tv.displayName)
             )
         }
     }
 
     private fun stuckPairingMessage(tv: DiscoveredTv) =
-        "${tv.displayName} is still busy with an earlier pairing. Restart the TV, or force-stop Android TV Remote Service in its settings, then try again."
+        context.getString(R.string.error_pairing_busy, tv.displayName)
 
     /** Starts over with the TV the pairing screen is showing, after a failed attempt. */
     fun retryPairing() {
@@ -754,7 +763,7 @@ class RemoteViewModel @Inject constructor(
                     Log.i(TAG, "${tv.displayName} stopped answering during pairing")
                     remoteSession.close()
                     repository.removeDiscovered(tv.host)
-                    returnToDiscovery(error = "${tv.displayName} went offline while pairing. Turn it on and try again.")
+                    returnToDiscovery(error = context.getString(R.string.error_offline_while_pairing, tv.displayName))
                     return@launch
                 }
             }
@@ -839,11 +848,11 @@ class RemoteViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 if (!repository.searchYouTube(query)) {
-                    _uiState.value = _uiState.value.copy(error = "This TV can't open links")
+                    _uiState.value = _uiState.value.copy(error = context.getString(R.string.error_no_links))
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "searchYouTube failed", e)
-                _uiState.value = _uiState.value.copy(error = "Send failed: ${e.message}")
+                _uiState.value = _uiState.value.copy(error = context.getString(R.string.error_send_failed, e.message))
             }
         }
     }
@@ -951,11 +960,11 @@ class RemoteViewModel @Inject constructor(
         }
         val sent = try {
             repository.openLink(link).also {
-                if (!it) _uiState.value = _uiState.value.copy(error = "This TV can't open apps")
+                if (!it) _uiState.value = _uiState.value.copy(error = context.getString(R.string.error_no_apps))
             }
         } catch (e: Exception) {
             Log.e(TAG, "openLink failed", e)
-            _uiState.value = _uiState.value.copy(error = "Send failed: ${e.message}")
+            _uiState.value = _uiState.value.copy(error = context.getString(R.string.error_send_failed, e.message))
             false
         }
         val outcome = if (!sent) {
@@ -1023,7 +1032,7 @@ class RemoteViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "sendKey failed", e)
-                _uiState.value = _uiState.value.copy(error = "Send failed: ${e.message}")
+                _uiState.value = _uiState.value.copy(error = context.getString(R.string.error_send_failed, e.message))
             }
         }
     }
