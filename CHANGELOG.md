@@ -4,7 +4,7 @@ All notable changes to Air Mouse TV Remote. Versions match the git tags and GitH
 
 ## [Unreleased]
 
-## [3.0] - 2026-11-27
+## [3.0] - 2026-12-01
 
 ### Added
 - Voice search: hold the new Ask key and speak, and the TV's Google Assistant shows the results,
