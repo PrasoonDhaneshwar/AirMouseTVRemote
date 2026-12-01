@@ -175,7 +175,7 @@ Sections 5 and 8 apply to both options. Sections 6 and 7 cover what's specific t
 - **Dead zone:** angular speeds below a small threshold are ignored, so hand tremor doesn't move
   the cursor.
 - **No clutch.** The first build moved the cursor only while a thumb rested on the pad. Replaced
-  (November 2026, section 13): with "Air pointing" on, the cursor follows the phone with no finger
+  (November 2026, section 14): with "Air pointing" on, the cursor follows the phone with no finger
   on the screen.
 - **Freeze:** a finger held on the pad stops the cursor following, so the phone can be brought
   back to a comfortable position, like lifting a mouse.
@@ -322,7 +322,7 @@ hid.sendReport(tvDevice, MOUSE_REPORT_ID, report)            // buttons, dx, dy,
 
 - **Report descriptor:** a fixed byte table declaring one report: a mouse with 3 buttons,
   relative X and Y (−127…127 each), and a wheel. The keyboard report planned at first was left
-  out (section 13): Android hides its on-screen keyboard while a hardware keyboard is connected.
+  out (section 14): Android hides its on-screen keyboard while a hardware keyboard is connected.
 - **Relative movement.** All pointer math (smoothing, dead zone, acceleration, clutch, recenter)
   stays on the phone, in `data/api/` with JVM tests, and only the resulting movement is sent.
   Larger movements are split across several reports.
@@ -344,7 +344,7 @@ hid.sendReport(tvDevice, MOUSE_REPORT_ID, report)            // buttons, dx, dy,
 - **Real mouse events.** Most views treat a primary-button click like a tap, and the wheel scrolls
   lists in apps built for a mouse. Many TV apps scroll by focus instead and handle the wheel badly (7.9).
 - **The right button.** On Android it commonly acts as **Back** when the app doesn't use it. If
-  that holds on our TVs, it settles the right-button question in section 12.
+  that holds on our TVs, it settles the right-button question in section 13.
 - **Pointer speed.** The TV applies its own pointer speed setting on top of our curve, so the gain
   and acceleration have to be tuned with the TV's default speed in mind.
 
@@ -411,7 +411,7 @@ item 1 is half done; items 2 to 7 are open.
 | The POCO F1 has the HID device role, and `registerApp` succeeds | One Xiaomi-family phone confirmed, on a custom ROM. Says nothing about stock MIUI |
 | **Android takes the role away whenever anything covers the app**, including its own pairing dialog and the "make visible" prompt. The app is unregistered while they show | The role can't be held through pairing. The link asks for it again every 1.5 s until the app is back in front |
 | A TV that pairs while the phone is not registered files it as a generic device (shown with a game pad icon) and never opens the HID connection | After pairing, the phone has to open the connection itself. During setup it offers it to every paired device that isn't a computer or a phone |
-| When the phone opens the connection to a TV that has forgotten it, Android drops the stale pairing and starts a new one. The TV shows its own "Bluetooth pairing request" **without its accessory screen being open** | Pairing can start from the phone. This may remove step 1 of the setup, if the phone can find the TV's Bluetooth address (open question, section 12) |
+| When the phone opens the connection to a TV that has forgotten it, Android drops the stale pairing and starts a new one. The TV shows its own "Bluetooth pairing request" **without its accessory screen being open** | Pairing can start from the phone. This may remove step 1 of the setup, if the phone can find the TV's Bluetooth address (open question, section 13) |
 | The phone showed that pairing request only as a notification, not a dialog, and it timed out after 30 s | The setup says to look in the notifications |
 | On a second try the TV's "Add accessory" list did not show the phone, although the TV's log shows it received the phone's inquiry response | Not understood yet. The list may filter on device class, which would change with the role being held or not |
 | The remote protocol's link message most likely can't open "Add accessory": that screen is started by an internal action, not a link, and this TV rejects `intent:` links | Not tested on the TV yet. The setup screens carry a D-pad, Back and Home instead, so the user walks there with the app |
@@ -522,7 +522,107 @@ revisiting the no-Navigation decision, together with the UI overhaul.
   Google TV.
 - **Release builds:** the same R8 smoke test as the remote, plus pointer, click and scroll.
 
-## 11. Phases
+## 11. Pricing and the trial
+
+> **Planned, not built** (November 2026). Nothing is charged yet; see section 14.
+
+### 11.1 The model
+
+- **The remote is free forever, with no ads:** discovery, pairing, D-pad, text, voice and the
+  Apps key. Google's own app does the basic remote for free, so nobody pays for it, and it is
+  where nearly all installs will come from.
+- **The pointer is one paid unlock**, called "Pointer": the trackpad and air pointing, with all
+  their settings. The trackpad is what people keep using; air pointing is what catches their
+  eye. Both are the same feature, a real cursor over Bluetooth, so they are not split.
+- **$3.99, paid once.** No subscription: nothing about the pointer costs money to run. Play
+  sets local prices from the base price; markets where that is a lot can be lowered by hand.
+  The store listing is translated for Spanish, Portuguese, German, French, Hindi and Indonesian
+  speakers, so India, Indonesia and Brazil in particular should get a price set by hand rather
+  than a straight conversion.
+- **Not promised:** the Bluetooth keyboard (7.5) may never be built, so the listing and the
+  unlock sheet don't mention it. If it ships, it joins the same unlock at no extra cost.
+
+### 11.2 The trial
+
+- **7 days of use**, counted as days on which the pointer's Bluetooth link connected, not
+  calendar days. Someone who uses the TV at weekends gets the same real use as a daily user.
+- **The count starts at the first successful pointer connection**, not at install.
+- **A running session is never cut off.** When the trial runs out, the open link keeps working;
+  the unlock sheet shows the next time the pointer is opened.
+- **After the trial, only the pointer locks.** The remote is untouched.
+- **Kept on the phone**, in a small prefs store holding the dates. Clearing app data resets it.
+  That is accepted: backup is off, so clearing data also wipes the TV pairings and the client
+  certificate, and starting over means pairing every TV again, by code and by Bluetooth.
+
+### 11.3 What the user sees
+
+- **Trial intro, shown once,** when the pointer is first opened: "Try the trackpad free for 7
+  days", what it does, and that the remote is always free. One button, into the Bluetooth setup.
+- **Days left** as a small line on the pointer screen ("5 of 7 trial days left"), gone once
+  bought.
+- **Unlock sheet** when the trial is used up: what the pointer does, "$3.99 once, no ads, no
+  subscription", Buy and Restore purchase. Buy opens Google Play's own purchase dialog.
+- **"Pointer unlocked"** in a permanent place, next to Restore.
+- Bottom sheets, not screens: they sit on top of the pointer screen, and there is no back stack
+  for a screen to return to.
+- **All text in string resources**, like the rest of the app. The price is never written into a
+  string: it comes from Play Billing's formatted price for the user's country, passed in as a
+  placeholder (`%1$s once, no ads, no subscription`). "Days left" is a `plurals` resource.
+  Until Play returns a price (offline, or billing unavailable), the sheet shows no price and
+  Buy waits.
+
+### 11.4 How it is built
+
+- **One entitlement check in the app** ("bought, or trial days left") before an
+  `AirMouseSession` is opened. `:airmouse` knows nothing about it.
+- **Play Billing Library** with one one-time product. Check purchases at start-up, acknowledge
+  new ones, restore old ones.
+- **Play Console:** a payments profile, the product, and license testers. Purchases only work in
+  a build installed from a Play testing track (internal testing is enough), so the order is:
+  build the trial and sheets, upload to internal testing, then test buying.
+- **Play Pass, later.** The app may apply once it has users and ratings. Subscribers receive the
+  one-time product without paying, through the same purchase check, so it needs no code of its
+  own as long as the unlock is an ordinary Play Billing product. Check the current rules before
+  applying.
+
+### 11.5 What was ruled out, and why
+
+| Idea | Why not |
+|---|---|
+| Ads | Not wanted. The ad-funded remotes draw reviews about full-screen ads with fake close buttons; "no ads" is a selling point |
+| A subscription | Nothing costs money to run, and the $2.99-a-week remotes are exactly what users resent |
+| A trial of the whole app | Google's app gives the remote away, so people would uninstall rather than pay, and a remote that stops working strands people who have no other |
+| Free minutes every day | The cursor would die in the middle of a show, and light users would never need to buy |
+| Charging for settings | Sensitivity and scroll speed decide whether the trackpad feels right during the trial, and calibration fixes drift. Small locks scattered about read as nickel-and-diming |
+| Paid upfront | Far fewer installs, and the free remote is what brings people in |
+
+Cosmetic extras (themes, icons) for supporters, or a tip jar, can be added later on the same
+billing code. Neither is needed at launch.
+
+### 11.6 Market notes (November 2026)
+
+From store listings and aggregators; the prices are not from the live Play pages.
+
+- **Swipe pads, no cursor:** the Wi-Fi remotes that list a "touchpad" (Simha, 10M+ downloads;
+  SensusTech; Outofcontext) send D-pad keys, because Google's remote protocol has no pointer.
+  Most carry ads.
+- **Real cursors:** ConnectHID Air Mouse (Bluetooth HID like ours, ads, premium by ads or a
+  yearly or lifetime plan, a separate Pro app at ₹299, 10K+ downloads); Zank Remote (needs its
+  app on the TV, air mouse in Pro); Appground Bluetooth Keyboard & Mouse (free trackpad, Pro
+  about $5 once, made for PCs); Mouse Toggle (about $2.99 upfront, needs an app on the TV, its
+  Play page now returns "not found").
+- **Demand is a niche:** cursor apps have around 10K installs against millions for remotes. The
+  people who want one need it: sideloaded apps that ignore the D-pad (Shield, Onn and other
+  boxes), browsers, settings that can't be reached. Cheap gyro air-mouse remotes (such as the
+  G20S Pro) are sold for the same boxes. LG ships a pointer with every TV; owners are split,
+  and most complaints are about pointing by hand, which is why the trackpad leads.
+- **Our edge:** the full remote and a real cursor in one app, with no ads, no subscription and
+  nothing installed on the TV. None of the apps above has all of that.
+- **Store listing wording** should aim at those people: "mouse for Android TV", "control
+  sideloaded apps", "trackpad", "use the browser on your TV". Android TV and Google TV only:
+  Fire TV has no Google remote service, and whether it accepts the pointer is untested.
+
+## 12. Phases
 
 | Phase | Scope | Done when |
 |---|---|---|
@@ -531,7 +631,7 @@ revisiting the no-Navigation decision, together with the UI overhaul.
 | 2. Air pointing | Gyro pointing, roll compensation, smoothing, dead zone, clutch, recenter, calibration, settings | Pointing feels steady and meets the latency target |
 | 3. Product | Mode detection, guided setup, dashboard (latency, signal), Play Store listing (and TV app listing for A) | Released |
 
-## 12. Risks and open questions
+## 13. Risks and open questions
 
 **Risks**
 
@@ -550,14 +650,16 @@ revisiting the no-Navigation decision, together with the UI overhaul.
 - Whether phone-started pairing (section 7.9) works on real TVs well enough to drop the "TV
   finds the phone" fallback and the `BLUETOOTH_ADVERTISE` permission with it.
 - How the gyroscope gain feels by hand, given that the TV adds acceleration of its own (7.9).
-- Pricing for Pro. The air mouse carries a PRO mark, but nothing is charged yet.
+- How many trial users buy the pointer (Play Console will show it), and whether the trial
+  length or a little free use after it needs changing (section 11).
+- Whether the pointer works on Fire TV, which accepts Bluetooth mice on some models.
 - Whether the live sensor and X/Y readouts from the Stitch screen are for users, or only a debug
   view (for the UI overhaul).
 - How the dashboard's "signal" should be measured: the phone's Wi-Fi strength (A), or Bluetooth
   link quality (B).
 - For A: same Play listing as the phone app or a separate TV listing, and the package name.
 
-## 13. Decisions so far
+## 14. Decisions so far
 
 | When | Decision | Why |
 |---|---|---|
@@ -571,6 +673,7 @@ revisiting the no-Navigation decision, together with the UI overhaul.
 | Nov 2026 | One pad with an "Air pointing" switch, no rest-your-thumb clutch, no Click or Right keys; tap to click, Vol + clicks and Vol − is Back while pointing; Recenter is the one key. Hold to freeze was dropped (the pointer still holds still while a finger is down, since landing jolts the phone) | Pointing shouldn't need a thumb parked on the screen, and the click belongs where the hand already is |
 | Nov 2026 | The air mouse is shown to everyone as a Pro feature, but only on phones known to have the Bluetooth mouse role | Nobody should be offered it and then told the phone can't do it |
 | Nov 2026 | No paywall yet: the PRO mark is shown, the price line is left out | Pricing is not decided |
+| Nov 2026 | Remote free with no ads; the pointer (trackpad and air pointing) is one $3.99 unlock, paid once, after a trial of 7 days of use (section 11) | The remote can't be sold against Google's free app, the pointer is what nobody else offers in one ad-free app, and a trial lets people see it work on their own TV first. Loosening later is easy; taking something away gets 1-star reviews |
 | Nov 2026 | The Air pointing switch is an icon key beside Recenter, off the pad; a one-time line explains it | A tap on the pad can never flip it, and the pad keeps its room. It needs the hint and an accessibility label because it has no text |
 | Nov 2026 | Scrolling works in any direction. With Air pointing on, one finger dragged anywhere on the pad scrolls (the pointer needs no finger, and two fingers or an edge strip were hit and miss while holding the phone in the air). As a mouse pad a finger moves the pointer, so it keeps two fingers and strips on the right edge and along the bottom | Sideways scrolling needs the sideways wheel (AC Pan) in the HID descriptor, so every TV paired before it was added has to pair again |
 | Nov 2026 | Scrolling sends D-pad keys by default; the mouse wheel is a setting ("Scroll with") | On the Hisense Android TV 9 the touchpad's keys scroll lists smoothly in every app, while the wheel is dropped or ignored by some (7.9). The wheel stays for browsers and maps |
