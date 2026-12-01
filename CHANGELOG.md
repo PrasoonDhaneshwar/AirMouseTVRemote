@@ -21,8 +21,18 @@ All notable changes to Air Mouse TV Remote. Versions match the git tags and GitH
   report holds (never anything you typed or said) and the report itself; Send opens your email app
   with an email to support already filled in, and Copy instead still copies it. The air mouse
   setup's "Send log" opens the same sheet.
+- The second time you tap the on-screen volume, a one-time tip says the phone's volume buttons
+  work too.
 
 ### Changed
+- Hints and messages are drawn in the app's own look instead of Android's toasts. A short tap on
+  the mic key, or a tap on the dimmed keyboard key, shows a bubble pointing at that key. Messages
+  about something that happened (Power on a TV that can't be woken, the TV closing its text box)
+  show just above the key row, and the Power warning stays until you tap OK or ten seconds pass.
+- Copying diagnostics shows no message of its own on Android 13 and later, which confirm the copy
+  themselves.
+- If the Nearby devices permission is refused during air mouse setup, the setup says so on screen
+  and its button asks again, or opens the app's settings once Android won't ask any more.
 - A new key row under the D-pad: Keyboard, a Back · Home · Apps pill, and Ask.
 - Diagnostics now list the buttons pressed, with repeats merged into one line, and start with the
   app, phone and TV versions.
