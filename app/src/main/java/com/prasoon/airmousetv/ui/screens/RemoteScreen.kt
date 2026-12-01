@@ -53,6 +53,9 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -72,6 +75,7 @@ import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
@@ -194,6 +198,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import kotlin.math.sign
 import com.prasoon.airmousetv.R
+import com.prasoon.airmousetv.BuildConfig
+import com.prasoon.airmousetv.data.api.PointerAccess
+import com.prasoon.airmousetv.data.model.PointerSheet
+import com.prasoon.airmousetv.data.repository.PointerBillingEvent
 import androidx.compose.ui.res.stringResource
 import androidx.annotation.StringRes
 
@@ -362,7 +370,9 @@ fun RemoteScreen(viewModel: RemoteViewModel) {
     var showAirSettings by remember { mutableStateOf(false) }
     // A remembered choice of the air mouse falls back to the D-pad on a TV, or a phone, where it has
     // no place in the switch, and comes back by itself on the TV it was made for
-    val shownPadMode = if (padMode == PadMode.AIR_MOUSE && !airMouse.linked && !airOffered) PadMode.DPAD else padMode
+    // A used-up trial does the same: the unlock sheet shows when the air mouse is chosen again
+    val pointer = uiState.pointer
+    val shownPadMode = if (padMode == PadMode.AIR_MOUSE && (pointer.locked || (!airMouse.linked && !airOffered))) PadMode.DPAD else padMode
     // Before setup the air mouse segment shows the offer, which needs no pointer link
     val airPadShowing = shownPadMode == PadMode.AIR_MOUSE && airMouse.linked
     DisposableEffect(airPadShowing) {
@@ -385,6 +395,20 @@ fun RemoteScreen(viewModel: RemoteViewModel) {
             onSetUpAgain = viewModel::redoAirMouseSetup,
             onSetUp = viewModel::openAirMouseSetup
         )
+    }
+
+    // Above the setup's early return, so a purchase that completes while the setup shows is still told
+    LaunchedEffect(viewModel) {
+        viewModel.pointerEvents.collect { event ->
+            when (event) {
+                PointerBillingEvent.BOUGHT -> showMessage(R.string.pointer_bought_message)
+                PointerBillingEvent.RESTORED -> showMessage(R.string.pointer_restored_message)
+                PointerBillingEvent.PENDING -> showMessage(R.string.pointer_payment_pending, withOk = true)
+                PointerBillingEvent.NOTHING_TO_RESTORE -> showMessage(R.string.pointer_nothing_to_restore)
+                PointerBillingEvent.PLAY_UNAVAILABLE -> showMessage(R.string.pointer_play_unavailable)
+                PointerBillingEvent.FAILED -> showMessage(R.string.pointer_purchase_failed)
+            }
+        }
     }
 
     if (airMouse.setup != null) {
@@ -410,7 +434,8 @@ fun RemoteScreen(viewModel: RemoteViewModel) {
         onPadModeChange = { mode ->
             // Going to look at the air mouse is what the tip was asking for
             if (mode == PadMode.AIR_MOUSE) dismissAirTip()
-            selectPadMode(mode)
+            // The trial intro the first time; after a used-up trial the unlock sheet shows instead of the pad
+            if (mode != PadMode.AIR_MOUSE || viewModel.choosePointer()) selectPadMode(mode)
         },
         airPadActions = airPadActions,
         airOffer = AirOffer(
@@ -473,8 +498,33 @@ fun RemoteScreen(viewModel: RemoteViewModel) {
         onDismissAppLaunch = viewModel::dismissAppLaunch,
         keyHint = keyHint,
         onDismissKeyHint = { keyHint = null },
-        snackbarHost = { SnackbarHost(snackbar) { MessageSnackbar(it) } }
+        snackbarHost = { SnackbarHost(snackbar) { MessageSnackbar(it) } },
+        // On a phone that can't be a Bluetooth mouse there is nothing to unlock
+        pointerMenu = if (airMouse.linked || (airMouse.available && !airMouse.roleMissing)) {
+            PointerMenu(
+                unlocked = pointer.unlocked,
+                // Nothing to restore on a phone that has the pointer free from before 4.0
+                restore = pointer.access != PointerAccess.KEPT_FREE,
+                onUnlock = viewModel::showPointerUnlock,
+                onRestore = viewModel::restorePointerPurchase,
+                debug = if (BuildConfig.DEBUG) PointerDebug(viewModel::debugEndTrial, viewModel::debugResetTrial) else null
+            )
+        } else null
     )
+
+    when (pointer.sheet) {
+        PointerSheet.INTRO -> TrialIntroSheet(onStartSetup = viewModel::startSetupFromTrialIntro, onDismiss = viewModel::dismissPointerSheet)
+        PointerSheet.UNLOCK -> {
+            val unlockActions = remember(viewModel, context) {
+                UnlockActions(
+                    onBuy = { context.findActivity()?.let(viewModel::buyPointer) },
+                    onRestore = viewModel::restorePointerPurchase
+                )
+            }
+            UnlockSheet(pointer, unlockActions, onDismiss = viewModel::dismissPointerSheet)
+        }
+        null -> Unit
+    }
 
     if (showApps) {
         val appsActions = remember(viewModel) {
@@ -715,7 +765,8 @@ private fun OverflowMenu(
     onAirMouseSettings: (() -> Unit)?,
     proChip: Boolean,
     dot: Boolean,
-    onOpened: () -> Unit
+    onOpened: () -> Unit,
+    pointer: PointerMenu? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
@@ -769,9 +820,63 @@ private fun OverflowMenu(
                 expanded = false
                 onDiagnostics()
             }
+            if (pointer != null) {
+                HorizontalDivider(color = SurfaceHigh)
+                if (pointer.unlocked) {
+                    // A fact, not an action: teal, with a tick, and nothing happens on a tap
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.pointer_unlocked), style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp)) },
+                        leadingIcon = { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                        onClick = {},
+                        enabled = false,
+                        colors = MenuDefaults.itemColors(
+                            disabledTextColor = MaterialTheme.colorScheme.primary,
+                            disabledLeadingIconColor = MaterialTheme.colorScheme.primary
+                        )
+                    )
+                } else {
+                    MenuItem(stringResource(R.string.pointer_unlock_title), Icons.Default.LockOpen, tint = MaterialTheme.colorScheme.primary) {
+                        expanded = false
+                        pointer.onUnlock()
+                    }
+                }
+                if (pointer.restore) {
+                    MenuItem(stringResource(R.string.pointer_restore), Icons.Default.Restore) {
+                        expanded = false
+                        pointer.onRestore()
+                    }
+                }
+                pointer.debug?.let { debug ->
+                    HorizontalDivider(color = SurfaceHigh)
+                    MenuItem(stringResource(R.string.pointer_debug_end_trial), Icons.Default.BugReport) {
+                        expanded = false
+                        debug.onEndTrial()
+                    }
+                    MenuItem(stringResource(R.string.pointer_debug_reset_trial), Icons.Default.BugReport) {
+                        expanded = false
+                        debug.onResetTrial()
+                    }
+                }
+            }
         }
     }
 }
+
+/**
+ * The pointer's entries at the foot of the "⋮" menu: "Unlock the pointer" until it is paid for (or
+ * kept free), then "Pointer unlocked"; Restore purchase unless [restore] is false. [debug]: the trial switches, in
+ * debug builds only.
+ */
+internal class PointerMenu(
+    val unlocked: Boolean,
+    val restore: Boolean = true,
+    val onUnlock: () -> Unit = {},
+    val onRestore: () -> Unit = {},
+    val debug: PointerDebug? = null,
+)
+
+/** Debug builds only: lets the trial be ended or started over without waiting a week. */
+internal class PointerDebug(val onEndTrial: () -> Unit, val onResetTrial: () -> Unit)
 
 @Composable
 private fun MenuItem(
@@ -1248,7 +1353,8 @@ private fun RemoteContent(
     onDismissAppLaunch: () -> Unit = {},
     keyHint: KeyHint? = null,
     onDismissKeyHint: () -> Unit = {},
-    snackbarHost: @Composable () -> Unit = {}
+    snackbarHost: @Composable () -> Unit = {},
+    pointerMenu: PointerMenu? = null
 ) {
     val reconnecting = uiState.isReconnecting
     val enabled = !reconnecting
@@ -1279,7 +1385,8 @@ private fun RemoteContent(
                         onDiagnostics, onSwitchTv,
                         onSetUpAirMouse = onSetUpAirMouse.takeIf { airMouse.available && !airMouse.linked },
                         onAirMouseSettings = onAirMouseSettings.takeIf { airMouse.linked },
-                        proChip = airOffer.proChip, dot = airOffer.menuDot, onOpened = onMenuOpened
+                        proChip = airOffer.proChip, dot = airOffer.menuDot, onOpened = onMenuOpened,
+                        pointer = pointerMenu
                     )
                 }
             )
@@ -1298,6 +1405,10 @@ private fun RemoteContent(
                     padMode, PadMode.entries.filter { it != PadMode.AIR_MOUSE || airOffer.inSwitch },
                     proOn = PadMode.AIR_MOUSE.takeIf { airOffer.proChip }, onSelect = onPadModeChange
                 )
+                // Under the switch, only on the pointer's own screen, so the remote keys never look rationed
+                if (padMode == PadMode.AIR_MOUSE && uiState.pointer.showsDaysLeft) {
+                    TrialDaysLeft(uiState.pointer, Modifier.padding(top = 8.dp))
+                }
                 // Below the switch it points at; gone for good once closed or once the air mouse has been looked at
                 AnimatedVisibility(visible = airOffer.tip && enabled) {
                     Box(Modifier.padding(top = 10.dp)) { AirMouseTip(onDismissAirTip) }

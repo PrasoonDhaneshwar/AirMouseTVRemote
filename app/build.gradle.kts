@@ -62,6 +62,8 @@ android {
     }
     buildFeatures {
         compose = true
+        // BuildConfig.DEBUG gates the trial switches in the menu of debug builds
+        buildConfig = true
     }
     testOptions {
         // android.util.Log calls in the encoders become no-ops instead of throwing in JVM unit tests
@@ -108,6 +110,9 @@ dependencies {
     // Android TV remote protocol: protobuf messages, and BouncyCastle to generate the client certificate
     implementation(libs.protobuf.javalite)
     implementation(libs.bouncycastle.bcpkix)
+
+    // The one-time pointer unlock
+    implementation(libs.play.billing)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

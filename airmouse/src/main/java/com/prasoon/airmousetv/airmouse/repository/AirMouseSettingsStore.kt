@@ -41,6 +41,12 @@ class AirMouseSettingsStore(context: Context) {
         }
     }
 
+    /**
+     * True once the air mouse has been used on this phone in a way that left something behind: a
+     * setting chosen on the pad or in its sheet, or a calibration. Survives unlinking the TV.
+     */
+    fun wasUsed(): Boolean = prefs.contains("sensitivity") || prefs.contains("bias_x")
+
     /** The gyroscope's resting drift in rad/s; zero until the user has calibrated. */
     var gyroBias: Vec3
         get() = Vec3(prefs.getFloat("bias_x", 0f), prefs.getFloat("bias_y", 0f), prefs.getFloat("bias_z", 0f))

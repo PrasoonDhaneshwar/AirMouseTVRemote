@@ -1,11 +1,20 @@
 package com.prasoon.airmousetv.presentation
 
+import android.app.Activity
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.prasoon.airmousetv.data.api.PAIRING_CODE_LENGTH
+import com.prasoon.airmousetv.data.api.POINTER_TRIAL_DAYS
+import com.prasoon.airmousetv.data.api.PointerAccess
+import com.prasoon.airmousetv.data.api.PointerTrialState
+import com.prasoon.airmousetv.data.api.accessOn
+import com.prasoon.airmousetv.data.api.afterUseOn
+import com.prasoon.airmousetv.data.api.daysLeft
+import com.prasoon.airmousetv.data.api.localEpochDay
+import com.prasoon.airmousetv.data.api.trialStarted
 import com.prasoon.airmousetv.data.api.ScrollKeys
 import com.prasoon.airmousetv.data.api.STILL_TALKING_AFTER_POWER_MS
 import com.prasoon.airmousetv.data.api.lostAfterPowerOff
@@ -25,6 +34,8 @@ import com.prasoon.airmousetv.data.model.KeyAction
 import com.prasoon.airmousetv.airmouse.model.PointerButton
 import com.prasoon.airmousetv.airmouse.model.PointerLinkState
 import com.prasoon.airmousetv.airmouse.model.ScrollWith
+import com.prasoon.airmousetv.data.model.PointerSheet
+import com.prasoon.airmousetv.data.model.PointerUiState
 import com.prasoon.airmousetv.data.model.RemoteMode
 import com.prasoon.airmousetv.data.model.RemoteUiState
 import com.prasoon.airmousetv.data.model.TvKey
@@ -32,6 +43,9 @@ import com.prasoon.airmousetv.airmouse.repository.AirMouseSession
 import com.prasoon.airmousetv.data.repository.AudioRecordMic
 import com.prasoon.airmousetv.data.repository.HostProbe
 import com.prasoon.airmousetv.data.repository.LastTvStore
+import com.prasoon.airmousetv.data.repository.PointerBilling
+import com.prasoon.airmousetv.data.repository.PointerBillingEvent
+import com.prasoon.airmousetv.data.repository.PointerTrialStore
 import com.prasoon.airmousetv.data.repository.RemoteRepository
 import com.prasoon.airmousetv.data.repository.RemoteSessionManager
 import com.prasoon.airmousetv.data.repository.TvUnreachableException
@@ -41,6 +55,7 @@ import com.prasoon.airmousetv.data.api.TvApp
 import com.prasoon.airmousetv.data.api.TvApps
 import com.prasoon.airmousetv.data.model.AppLaunch
 import java.util.Locale
+import java.util.TimeZone
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -51,6 +66,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -162,6 +178,8 @@ class RemoteViewModel @Inject constructor(
     private val wakeSupportStore: WakeSupportStore,
     private val recentAppsStore: RecentAppsStore,
     private val airMouse: AirMouseSession,
+    private val trialStore: PointerTrialStore,
+    private val billing: PointerBilling,
     mic: AudioRecordMic
 ) : ViewModel() {
 
@@ -200,6 +218,22 @@ class RemoteViewModel @Inject constructor(
     /** Watches whether the TV stays on the network after a Power tap; see [watchStaysOnNetwork]. */
     private var powerWatchJob: Job? = null
 
+    /**
+     * The pointer trial on this phone. Decided before anything else reads it: an air mouse set up
+     * before 4.0 keeps the pointer free, which can only be told before a new TV is linked.
+     */
+    private var trial: PointerTrialState = run {
+        trialStore.decideKeptFreeOnce(airMouse::hasBeenUsed)
+        trialStore.load()
+    }
+
+    /**
+     * True from the moment the pointer connects until the app has been away longer than
+     * [AIR_LINK_GRACE_MS] or the remote leaves the TV. A trial that runs out meanwhile never ends
+     * this session: a Bluetooth drop and reconnect inside it is still the same session.
+     */
+    private var pointerSessionOpen = false
+
     /** True while the remote shows the air mouse pad. */
     private var airPadShowing = false
 
@@ -219,6 +253,7 @@ class RemoteViewModel @Inject constructor(
         observeConnectionState()
         observeImeField()
         observeAirMouse()
+        observePointerTrial()
         observeVoice()
         lastTvStore.load()?.let { connectToLastTv(it) }
     }
@@ -344,6 +379,7 @@ class RemoteViewModel @Inject constructor(
         )
         appLaunchJob?.cancel()
         airSetupBegun = false
+        pointerSessionOpen = false
         airMouse.stop()
         voice.cancel()
         voice.dismiss()
@@ -575,7 +611,8 @@ class RemoteViewModel @Inject constructor(
         // phone is known to be unable to do it. (Unknown is offered: a new install can't find out
         // before it has the Bluetooth permission.) The screen then waits for an answer instead of moving on
         val offerAirMouse = codeWasTyped && airMouse.available && airMouse.hasMouseRole != false &&
-            !airMouse.offeredAfterPairing && !airMouse.isLinked(tv.airMouseKeys)
+            !airMouse.offeredAfterPairing && !airMouse.isLinked(tv.airMouseKeys) &&
+            pointerAccessNow() != PointerAccess.LOCKED
         if (offerAirMouse) {
             airMouse.offeredAfterPairing = true
             _uiState.value = _uiState.value.copy(pairedOffer = true)
@@ -1054,6 +1091,116 @@ class RemoteViewModel @Inject constructor(
     /** Closes the "Sent" card or a voice error. */
     fun dismissVoice() = voice.dismiss()
 
+    // ===== Pointer trial and unlock =====
+
+    /** Messages for the user about buying and restoring; see [PointerBillingEvent]. */
+    val pointerEvents: SharedFlow<PointerBillingEvent> get() = billing.events
+
+    private fun observePointerTrial() {
+        billing.start()
+        viewModelScope.launch {
+            billing.state.collect { play ->
+                // Only an answer from Play changes what is remembered; "not known yet" keeps the last answer
+                if (play.owned != null && play.owned != trial.bought) {
+                    trialStore.saveBought(play.owned)
+                    trial = trial.copy(bought = play.owned)
+                }
+                updatePointer { it.copy(price = play.price, pending = play.pending) }
+                refreshPointer()
+            }
+        }
+        viewModelScope.launch {
+            billing.events.collect { event ->
+                if (event == PointerBillingEvent.BOUGHT || event == PointerBillingEvent.RESTORED) {
+                    if (_uiState.value.pointer.sheet == PointerSheet.UNLOCK) updatePointer { it.copy(sheet = null) }
+                }
+            }
+        }
+    }
+
+    private fun today(): Long {
+        val now = System.currentTimeMillis()
+        return localEpochDay(now, TimeZone.getDefault().getOffset(now))
+    }
+
+    /** The trial's verdict for today, before a running session is taken into account. */
+    private fun pointerAccessNow(): PointerAccess = trial.accessOn(today())
+
+    private fun updatePointer(change: (PointerUiState) -> PointerUiState) {
+        _uiState.value = _uiState.value.copy(pointer = change(_uiState.value.pointer))
+    }
+
+    /** Puts the trial's current state on screen. An open pointer session keeps a used-up trial open. */
+    private fun refreshPointer() {
+        val access = pointerAccessNow().let { if (it == PointerAccess.LOCKED && pointerSessionOpen) PointerAccess.TRIAL else it }
+        updatePointer { it.copy(access = access, daysLeft = trial.daysLeft, trialStarted = trial.trialStarted) }
+    }
+
+    /** Counts today as a trial day, the first time the pointer connects on it. */
+    private fun recordPointerUse() {
+        pointerSessionOpen = true
+        val after = trial.afterUseOn(today())
+        if (after != trial) {
+            trial = after
+            trialStore.saveUsedDays(after.usedDays)
+        }
+        refreshPointer()
+    }
+
+    private fun needsTrialIntro(): Boolean = !trial.trialStarted && !trialStore.introSeen &&
+        pointerAccessNow() == PointerAccess.TRIAL
+
+    /**
+     * The air mouse was chosen in the mode switch: the trial intro the first time, the unlock sheet
+     * once the trial is used up. Returns false if the pad shouldn't open (the unlock sheet shows instead).
+     */
+    fun choosePointer(): Boolean {
+        if (_uiState.value.pointer.locked) {
+            showPointerUnlock()
+            return false
+        }
+        if (needsTrialIntro() && !_uiState.value.airMouse.linked) updatePointer { it.copy(sheet = PointerSheet.INTRO) }
+        return true
+    }
+
+    /** "Start setup" on the trial intro: it has done its job, and the setup opens. */
+    fun startSetupFromTrialIntro() {
+        trialStore.introSeen = true
+        updatePointer { it.copy(sheet = null) }
+        updateAirMouse { it.copy(setup = AirMouseSetupStep.INTRO) }
+    }
+
+    fun showPointerUnlock() {
+        // A product that didn't load at start-up (no network then) gets another chance
+        billing.refresh()
+        updatePointer { it.copy(sheet = PointerSheet.UNLOCK) }
+    }
+
+    /** Closes the trial or unlock sheet. The intro shows once, so closing it counts as seen. */
+    fun dismissPointerSheet() {
+        if (_uiState.value.pointer.sheet == PointerSheet.INTRO) trialStore.introSeen = true
+        updatePointer { it.copy(sheet = null) }
+    }
+
+    /** Opens Google Play's purchase dialog for the pointer. */
+    fun buyPointer(activity: Activity) = billing.buy(activity)
+
+    /** Asks Google Play for a purchase made earlier on this account. */
+    fun restorePointerPurchase() = billing.restore()
+
+    /** Debug builds only: uses up the trial, so the unlock sheet can be tried without waiting a week. */
+    fun debugEndTrial() = debugSetTrial((1..POINTER_TRIAL_DAYS).map { today() - it }.toSet())
+
+    /** Debug builds only: a fresh trial, intro included. */
+    fun debugResetTrial() = debugSetTrial(emptySet())
+
+    private fun debugSetTrial(days: Set<Long>) {
+        trialStore.debugSetUsedDays(days)
+        trial = trialStore.load()
+        refreshPointer()
+        syncAirMouse()
+    }
+
     // ===== Air mouse =====
 
     private fun observeAirMouse() {
@@ -1078,6 +1225,8 @@ class RemoteViewModel @Inject constructor(
                         setup = it.setup?.let { step -> if (airSetupBegun) nextSetupStep(step, link) else step }
                     )
                 }
+                // A connected pointer is what a trial day counts; the lock also depends on whether one is running
+                if (link == PointerLinkState.READY) recordPointerUse() else refreshPointer()
             }
         }
         viewModelScope.launch {
@@ -1116,7 +1265,9 @@ class RemoteViewModel @Inject constructor(
         // connects, so opening the pad (or coming back to it from the D-pad) doesn't wait for Bluetooth
         val ready = tv != null && airMouse.hasMouseRole == true && airMouse.isLinked(tv.airMouseKeys)
         val visible = inForeground || inGrace
-        if (tv != null && (airSetupBegun || (visible && (airPadShowing || ready)))) {
+        // A used-up trial lets no new pointer session start; one already running is never cut off
+        val allowed = pointerAccessNow() != PointerAccess.LOCKED || pointerSessionOpen
+        if (tv != null && allowed && (airSetupBegun || (visible && (airPadShowing || ready)))) {
             // The TV goes by the same name over Bluetooth on most models, which is how the search knows it
             // The sensors, which cost the battery, run only while the pad is there to be pointed with
             airMouse.start(
@@ -1143,11 +1294,19 @@ class RemoteViewModel @Inject constructor(
             graceJob = viewModelScope.launch {
                 delay(AIR_LINK_GRACE_MS)
                 inGrace = false
+                pointerSessionOpen = false
+                refreshPointer()
                 syncAirMouse()
             }
         }
         // Android may have taken the role away while the app was behind; coming back is the time to ask again
         if (foreground && airMouse.state.value == PointerLinkState.BLOCKED) airMouse.stop()
+        // The day may have changed while the app was away, which can end the trial; and a purchase
+        // may have been made in the Play Store meanwhile (a redeemed promo code, a pending payment)
+        if (foreground) {
+            refreshPointer()
+            billing.refresh()
+        }
         syncAirMouse()
     }
 
@@ -1162,9 +1321,16 @@ class RemoteViewModel @Inject constructor(
         syncAirMouse()
     }
 
-    /** Opens the one-time air mouse setup at its first screen. */
+    /**
+     * Opens the one-time air mouse setup at its first screen, or what has to come first: the unlock
+     * sheet once the trial is used up, the trial intro the first time.
+     */
     fun openAirMouseSetup() {
-        updateAirMouse { it.copy(setup = AirMouseSetupStep.INTRO) }
+        when {
+            pointerAccessNow() == PointerAccess.LOCKED -> showPointerUnlock()
+            needsTrialIntro() -> updatePointer { it.copy(sheet = PointerSheet.INTRO) }
+            else -> updateAirMouse { it.copy(setup = AirMouseSetupStep.INTRO) }
+        }
     }
 
     /**

@@ -4,6 +4,13 @@ All notable changes to Air Mouse TV Remote. Versions match the git tags and GitH
 
 ## [Unreleased]
 
+### Added
+- A free trial of the pointer (trackpad and air pointing): 7 days of use, counted only on days the
+  pointer connects, then one purchase through Google Play unlocks it for good. No ads and no
+  subscription; the remote keys stay free. A sheet introduces the trial the first time, a line
+  under the mode switch shows the days left, and the ⋮ menu has Unlock the pointer and Restore
+  purchase. Phones that used the air mouse before this version keep it free.
+
 ## [3.0] - 2026-12-01
 
 ### Added
