@@ -21,6 +21,9 @@ class AirMouseLinkStore(
     /** The Bluetooth address of the TV known by [keys], or null if it hasn't been set up for the air mouse. */
     fun addressFor(keys: List<String>): String? = linkedAddress(keys) { prefs.getString(it, null) }
 
+    /** True if any TV has been set up for the air mouse on this phone. */
+    fun hasAnyLink(): Boolean = prefs.all.isNotEmpty()
+
     /** Saves [address] under every one of [keys], so the TV is found by whichever name it goes by next. */
     fun save(keys: List<String>, address: String) {
         prefs.edit { keys.forEach { putString(it, address) } }

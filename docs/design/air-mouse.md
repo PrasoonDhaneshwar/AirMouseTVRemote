@@ -524,7 +524,8 @@ revisiting the no-Navigation decision, together with the UI overhaul.
 
 ## 11. Pricing and the trial
 
-> **Planned, not built** (November 2026). Nothing is charged yet; see section 14.
+> **Built for 4.0** (December 2026), not yet released. Buying has not been tried: it needs the
+> product in Play Console and a build installed from a Play testing track.
 
 ### 11.1 The model
 
@@ -547,12 +548,19 @@ revisiting the no-Navigation decision, together with the UI overhaul.
 - **7 days of use**, counted as days on which the pointer's Bluetooth link connected, not
   calendar days. Someone who uses the TV at weekends gets the same real use as a daily user.
 - **The count starts at the first successful pointer connection**, not at install.
-- **A running session is never cut off.** When the trial runs out, the open link keeps working;
-  the unlock sheet shows the next time the pointer is opened.
+- **A running session is never cut off.** When the trial runs out, the session keeps working,
+  through Bluetooth drops and reconnects too, until the app has been in the background for more
+  than a minute or the remote leaves the TV. The unlock sheet shows the next time after that.
+- **Only the last counted day stays open.** Setting the phone's clock back to an earlier trial
+  day doesn't reopen the trial.
 - **After the trial, only the pointer locks.** The remote is untouched.
 - **Kept on the phone**, in a small prefs store holding the dates. Clearing app data resets it.
   That is accepted: backup is off, so clearing data also wipes the TV pairings and the client
   certificate, and starting over means pairing every TV again, by code and by Bluetooth.
+- **Free for earlier users.** The air mouse was free in 2.0 and 3.0 (GitHub APKs, given to
+  testers). The first time 4.0 runs, a phone where the air mouse was used keeps the pointer free
+  for good: a TV is set up for it, or settings or a calibration were saved (those stay after a TV
+  is unlinked). This is decided once, so use during the trial never counts.
 
 ### 11.3 What the user sees
 
@@ -562,7 +570,10 @@ revisiting the no-Navigation decision, together with the UI overhaul.
   bought.
 - **Unlock sheet** when the trial is used up: what the pointer does, "$3.99 once, no ads, no
   subscription", Buy and Restore purchase. Buy opens Google Play's own purchase dialog.
-- **"Pointer unlocked"** in a permanent place, next to Restore.
+- **In the ⋮ menu:** "Unlock the pointer" at any time before buying, during the trial too, so
+  people can buy early; "Pointer unlocked" (teal, with a tick, not tappable) once bought or kept
+  free; Restore purchase, except on a phone that has it free from before 4.0. Not shown on phones
+  that can't be a Bluetooth mouse.
 - Bottom sheets, not screens: they sit on top of the pointer screen, and there is no back stack
   for a screen to return to.
 - **All text in string resources**, like the rest of the app. The price is never written into a
@@ -574,9 +585,18 @@ revisiting the no-Navigation decision, together with the UI overhaul.
 ### 11.4 How it is built
 
 - **One entitlement check in the app** ("bought, or trial days left") before an
-  `AirMouseSession` is opened. `:airmouse` knows nothing about it.
-- **Play Billing Library** with one one-time product. Check purchases at start-up, acknowledge
-  new ones, restore old ones.
+  `AirMouseSession` is opened. `:airmouse` knows nothing about it. The rules are pure Kotlin in
+  `data/api/PointerTrial.kt` with JVM tests; the days, the purchase Play last confirmed and the
+  kept-free flag live in `PointerTrialStore`.
+- **Play Billing Library** (the Java artifact, 9.x) with one one-time product, `pointer_unlock`,
+  in `PointerBilling`. Check purchases at start-up, acknowledge new ones, restore old ones. A
+  sideloaded build connects to Play but gets no product, which the sheet shows as waiting.
+- **Purchases are checked against Play's signature** (`data/api/PurchaseSignature.kt`) with the
+  app's licence key from Play Console, `PLAY_LICENSE_KEY` in `PointerBilling`. It is empty until
+  the app exists in Play Console, and purchases are trusted as Play reports them until it is
+  filled in. Without a server a rooted phone can still patch the check out; that is accepted.
+- **Debug builds** have "end the trial" and "reset the trial" in the ⋮ menu, so the unlock sheet
+  can be tried without waiting a week.
 - **Play Console:** a payments profile, the product, and license testers. Purchases only work in
   a build installed from a Play testing track (internal testing is enough), so the order is:
   build the trial and sheets, upload to internal testing, then test buying.
@@ -650,6 +670,8 @@ From store listings and aggregators; the prices are not from the live Play pages
 - Whether phone-started pairing (section 7.9) works on real TVs well enough to drop the "TV
   finds the phone" fallback and the `BLUETOOTH_ADVERTISE` permission with it.
 - How the gyroscope gain feels by hand, given that the TV adds acceleration of its own (7.9).
+- Filling in `PLAY_LICENSE_KEY` once the app exists in Play Console, then trying a test purchase
+  from the internal testing track.
 - How many trial users buy the pointer (Play Console will show it), and whether the trial
   length or a little free use after it needs changing (section 11).
 - Whether the pointer works on Fire TV, which accepts Bluetooth mice on some models.
@@ -672,8 +694,9 @@ From store listings and aggregators; the prices are not from the live Play pages
 | Nov 2026 | The setup screens carry remote keys | The setup must not need the TV's own remote |
 | Nov 2026 | One pad with an "Air pointing" switch, no rest-your-thumb clutch, no Click or Right keys; tap to click, Vol + clicks and Vol − is Back while pointing; Recenter is the one key. Hold to freeze was dropped (the pointer still holds still while a finger is down, since landing jolts the phone) | Pointing shouldn't need a thumb parked on the screen, and the click belongs where the hand already is |
 | Nov 2026 | The air mouse is shown to everyone as a Pro feature, but only on phones known to have the Bluetooth mouse role | Nobody should be offered it and then told the phone can't do it |
-| Nov 2026 | No paywall yet: the PRO mark is shown, the price line is left out | Pricing is not decided |
+| Nov 2026 | No paywall yet: the PRO mark is shown, the price line is left out | Pricing is not decided. Replaced in 4.0 by the trial and unlock below |
 | Nov 2026 | Remote free with no ads; the pointer (trackpad and air pointing) is one $3.99 unlock, paid once, after a trial of 7 days of use (section 11) | The remote can't be sold against Google's free app, the pointer is what nobody else offers in one ad-free app, and a trial lets people see it work on their own TV first. Loosening later is easy; taking something away gets 1-star reviews |
+| Dec 2026 | Built for 4.0: Play Billing product `pointer_unlock`; "Unlock the pointer" in the menu at any time before buying; phones where the air mouse was used before 4.0 keep it free | The product ID can never change, so it names the unlock. Buying early should be possible. The air mouse was free to testers in 2.0 and 3.0, and nobody should lose what they had |
 | Nov 2026 | The Air pointing switch is an icon key beside Recenter, off the pad; a one-time line explains it | A tap on the pad can never flip it, and the pad keeps its room. It needs the hint and an accessibility label because it has no text |
 | Nov 2026 | Scrolling works in any direction. With Air pointing on, one finger dragged anywhere on the pad scrolls (the pointer needs no finger, and two fingers or an edge strip were hit and miss while holding the phone in the air). As a mouse pad a finger moves the pointer, so it keeps two fingers and strips on the right edge and along the bottom | Sideways scrolling needs the sideways wheel (AC Pan) in the HID descriptor, so every TV paired before it was added has to pair again |
 | Nov 2026 | Scrolling sends D-pad keys by default; the mouse wheel is a setting ("Scroll with") | On the Hisense Android TV 9 the touchpad's keys scroll lists smoothly in every app, while the wheel is dropped or ignored by some (7.9). The wheel stays for browsers and maps |

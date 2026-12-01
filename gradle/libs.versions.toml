@@ -15,6 +15,7 @@ hiltNavigationCompose = "1.2.0"
 protobuf = "4.33.4"
 protobufPlugin = "0.9.6"
 bouncycastle = "1.70"
+billing = "9.1.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -39,6 +40,10 @@ androidx-hilt-navigation-compose = { group = "androidx.hilt", name = "hilt-navig
 protobuf-javalite = { group = "com.google.protobuf", name = "protobuf-javalite", version.ref = "protobuf" }
 protobuf-protoc = { group = "com.google.protobuf", name = "protoc", version.ref = "protobuf" }
 bouncycastle-bcpkix = { group = "org.bouncycastle", name = "bcpkix-jdk15on", version.ref = "bouncycastle" }
+
+# Google Play Billing: the one-time pointer unlock. The Java artifact, not -ktx, so its Kotlin metadata
+# never has to match the Kotlin version this project builds with
+play-billing = { group = "com.android.billingclient", name = "billing", version.ref = "billing" }
 
 # Tests
 junit = { group = "junit", name = "junit", version.ref = "junit" }

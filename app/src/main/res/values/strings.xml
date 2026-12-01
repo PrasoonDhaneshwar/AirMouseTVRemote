@@ -311,4 +311,50 @@
         <item quantity="one">%d TV on this Wi-Fi.</item>
         <item quantity="other">%d TVs on this Wi-Fi.</item>
     </plurals>
+    <!-- Pointer trial and unlock (4.0). The price is Google Play's own text for the user's country, never written here -->
+    <string name="pointer_intro_body">Move a cursor on the TV by sliding a finger on the pad, or by pointing your phone.</string>
+    <string name="pointer_intro_free">The remote itself is always free</string>
+    <string name="pointer_intro_start">Start setup</string>
+    <string name="pointer_last_trial_day">Last day of your trial</string>
+    <string name="pointer_unlock_title">Unlock the pointer</string>
+    <string name="pointer_unlock_trackpad_label">Trackpad:</string>
+    <string name="pointer_unlock_trackpad">slide a finger to move a cursor on the TV</string>
+    <string name="pointer_unlock_air_label">Air pointing:</string>
+    <string name="pointer_unlock_air">point your phone and the cursor follows</string>
+    <string name="pointer_unlock_click_label">Click, scroll</string>
+    <string name="pointer_unlock_click">and every pointer setting</string>
+    <string name="pointer_price_line">%1$s once, no ads, no subscription</string>
+    <string name="pointer_waiting_for_play">Waiting for Google Play…</string>
+    <string name="pointer_payment_pending">Payment pending. The pointer unlocks once Google Play confirms it.</string>
+    <string name="pointer_buy">Buy</string>
+    <string name="pointer_restore">Restore purchase</string>
+    <string name="pointer_paid_through_play">Paid through Google Play</string>
+    <string name="pointer_unlocked">Pointer unlocked</string>
+    <string name="pointer_bought_message">Pointer unlocked. Thank you!</string>
+    <string name="pointer_restored_message">Purchase restored. The pointer is unlocked.</string>
+    <string name="pointer_nothing_to_restore">No purchase found on this Google account</string>
+    <string name="pointer_play_unavailable">Couldn\'t reach Google Play. Try again later.</string>
+    <string name="pointer_purchase_failed">The purchase didn\'t go through</string>
+    <string name="pointer_debug_end_trial" translatable="false">Debug: end the trial</string>
+    <string name="pointer_debug_reset_trial" translatable="false">Debug: reset the trial</string>
+    <plurals name="pointer_intro_title">
+        <item quantity="one">Try the trackpad free for %d day</item>
+        <item quantity="other">Try the trackpad free for %d days</item>
+    </plurals>
+    <plurals name="pointer_intro_note">
+        <item quantity="one">The %d day counts only if you use the pointer. Nothing to pay now.</item>
+        <item quantity="other">The %d days count only days you use the pointer. Nothing to pay now.</item>
+    </plurals>
+    <plurals name="pointer_days_left">
+        <item quantity="one">%1$d of %2$d trial days left</item>
+        <item quantity="other">%1$d of %2$d trial days left</item>
+    </plurals>
+    <plurals name="pointer_unlock_used_up">
+        <item quantity="one">Your %d trial day is used up. The remote keys stay free.</item>
+        <item quantity="other">Your %d trial days are used up. The remote keys stay free.</item>
+    </plurals>
+    <plurals name="pointer_unlock_in_trial">
+        <item quantity="one">%d trial day left. The remote keys stay free.</item>
+        <item quantity="other">%d trial days left. The remote keys stay free.</item>
+    </plurals>
 </resources>

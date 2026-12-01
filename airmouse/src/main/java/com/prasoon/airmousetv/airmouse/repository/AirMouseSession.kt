@@ -200,6 +200,12 @@ class AirMouseSession private constructor(
     fun isLinked(tvKeys: List<String>): Boolean = links.addressFor(tvKeys) != null
 
     /**
+     * True if the pointer has been used on this phone: a TV is set up for it, or settings or a
+     * calibration were saved (which stay after the TV is unlinked).
+     */
+    fun hasBeenUsed(): Boolean = links.hasAnyLink() || store.wasUsed()
+
+    /**
      * Brings the pointer up for the TV known by [tvKeys] (see [tvLinkKeys]): connects to it if it has
      * been set up, or looks for it over Bluetooth under the names people see, [tvNames], and waits for
      * it to pair if not. Returns false, having done nothing, if the Bluetooth permission is missing.

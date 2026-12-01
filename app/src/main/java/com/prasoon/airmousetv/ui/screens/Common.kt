@@ -34,9 +34,10 @@ internal const val SCREEN_FADE_MS = 250
 
 /** The one filled button on a screen: its main action. */
 @Composable
-internal fun PrimaryAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PrimaryAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.fillMaxWidth().height(56.dp),
         shape = MaterialTheme.shapes.medium
     ) {

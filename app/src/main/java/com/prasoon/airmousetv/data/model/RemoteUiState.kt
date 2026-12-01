@@ -50,6 +50,8 @@ data class RemoteUiState(
     val powerOffIsFinal: Boolean = false,
     /** The pointer for the connected TV; all defaults while no TV is connected. */
     val airMouse: AirMouseUiState = AirMouseUiState(),
+    /** The pointer's free trial and paid unlock; the same for every TV. */
+    val pointer: PointerUiState = PointerUiState(),
     /** True when the connected TV takes voice from the Ask key; false until it has said so. */
     val voiceOffered: Boolean = false,
     /** The voice search behind the Ask key. */
