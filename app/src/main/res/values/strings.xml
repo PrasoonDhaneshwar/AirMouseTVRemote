@@ -74,6 +74,7 @@
     <string name="error_unreachable">TV not reachable at %1$s. Make sure it is on and on the same Wi-Fi, and that a VPN isn\'t blocking local network access.</string>
     <string name="error_unreachable_reconnect">Couldn\'t reach %1$s at %2$s. Pick it below to reconnect.</string>
     <string name="error_wrong_code">That code didn\'t match. Try again.</string>
+    <string name="message_ok">OK</string>
     <string name="not_now">Not now</string>
     <string name="pad_air_off">Air pointing is off. Tap to point with the phone.</string>
     <string name="pad_air_on">Air pointing is on. Tap to use the pad as a mouse.</string>
@@ -162,6 +163,7 @@
     <string name="remote_text_on_tv">On TV</string>
     <string name="remote_tip_air_mouse">Air mouse: point your phone at the TV</string>
     <string name="remote_tip_hold">Hold a key to repeat it. Hold OK or Power for menus.</string>
+    <string name="remote_tip_volume_buttons">Your phone\'s volume buttons work too</string>
     <string name="remote_tip_youtube">Search YouTube from your phone</string>
     <string name="remote_touchpad_desc">Touchpad. Double-tap to select, or switch to the D-pad.</string>
     <string name="remote_touchpad_hint">Swipe to move · tap for OK\nHold OK for options</string>
@@ -230,13 +232,15 @@
     <string name="setup_linked_to">Linked to %1$s</string>
     <string name="setup_looking">Looking for %1$s over Bluetooth</string>
     <string name="setup_names_vary">Names vary by TV. Look for Bluetooth or Accessories in Settings.</string>
-    <string name="setup_needs_permission">The air mouse needs the Nearby devices permission</string>
     <string name="setup_not_found">Couldn\'t find %1$s over Bluetooth</string>
     <string name="setup_not_found_yet">Not found yet? Open Add accessory on the TV with the keys below. That makes the TV visible, and pairing starts by itself.</string>
     <string name="setup_open_add_accessory">Open “Add accessory”</string>
+    <string name="setup_open_settings">Open settings</string>
     <string name="setup_pair_with">Pair with %1$s</string>
     <string name="setup_pairing_with">Pairing with %1$s</string>
     <string name="setup_pick_name">Pick “%1$s” in the TV\'s list</string>
+    <string name="setup_permission_off">Android won\'t ask again. To set up the air mouse, turn on Nearby devices in this app\'s settings: Permissions, then Nearby devices.</string>
+    <string name="setup_permission_refused">Without the Nearby devices permission, this phone can\'t be a mouse for the TV.</string>
     <string name="setup_pick_phone">Pick this phone in the TV\'s list</string>
     <string name="setup_ready">Air mouse is ready</string>
     <string name="setup_reverse">Let the TV find this phone instead</string>

@@ -1,5 +1,8 @@
 package com.prasoon.airmousetv.ui.screens
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.View
@@ -95,4 +98,11 @@ internal fun View.hapticConfirm() {
     performHapticFeedback(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY
     )
+}
+
+/** The activity behind this context, which Android needs to say whether it would still show a permission dialog. */
+internal fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

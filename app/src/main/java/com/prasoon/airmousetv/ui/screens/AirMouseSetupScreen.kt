@@ -7,7 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import android.widget.Toast
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SettingsRemote
@@ -50,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,14 +60,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import com.prasoon.airmousetv.airmouse.model.AirMouseSetupStep
 import com.prasoon.airmousetv.airmouse.model.AirMouseUiState
 import com.prasoon.airmousetv.airmouse.model.NearbyDevice
@@ -74,6 +81,7 @@ import com.prasoon.airmousetv.data.model.KeyAction
 import com.prasoon.airmousetv.data.model.TvKey
 import com.prasoon.airmousetv.presentation.RemoteViewModel
 import com.prasoon.airmousetv.ui.theme.AirMouseTVRemoteTheme
+import com.prasoon.airmousetv.ui.theme.Amber
 import com.prasoon.airmousetv.ui.theme.PadSurface
 import com.prasoon.airmousetv.R
 import androidx.compose.ui.res.stringResource
@@ -94,25 +102,52 @@ private val BLUETOOTH_PERMISSIONS = arrayOf(
 internal fun Context.hasBluetoothPermission(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
     BLUETOOTH_PERMISSIONS.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
 
+/** What came of asking for the Bluetooth permission: nothing yet, a refusal, or a refusal Android won't ask about again. */
+internal enum class BluetoothRefusal { NONE, REFUSED, FOR_GOOD }
+
+/** Set once the Bluetooth permission has been refused, so a later silent refusal can be told to mean "for good". */
+private const val PREF_BLUETOOTH_REFUSED = "bluetooth_refused"
+
+/** Starts a Bluetooth permission request with `request()`; [refusal] says how the last one ended. */
+internal class BluetoothPermissionRequest(val refusal: BluetoothRefusal, private val start: () -> Unit) {
+    operator fun invoke() = start()
+}
+
 /**
- * Asks for the Bluetooth permission if it is still needed, then runs [onGranted]. Returns the
- * function that starts this. A refusal is answered with a toast: the remote works without it.
+ * Asks for the Bluetooth permission if it is still needed, then runs [onGranted]. A refusal is kept
+ * in [BluetoothPermissionRequest.refusal] for the screen to show: the remote works without it. Once
+ * Android won't show its dialog again, the request opens the app's settings instead, as the mic does.
  */
 @Composable
-internal fun rememberBluetoothPermissionRequest(onGranted: () -> Unit): () -> Unit {
+internal fun rememberBluetoothPermissionRequest(onGranted: () -> Unit): BluetoothPermissionRequest {
     val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("remote_ui", Context.MODE_PRIVATE) }
+    var refusal by rememberSaveable { mutableStateOf(BluetoothRefusal.NONE) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         if (granted.values.all { it }) {
+            refusal = BluetoothRefusal.NONE
             onGranted()
         } else {
-            Toast.makeText(context, context.getString(R.string.setup_needs_permission), Toast.LENGTH_LONG).show()
+            // Android stops showing its dialog after a second refusal and then reports no rationale.
+            // A dialog closed without an answer also reports none, which is why an earlier refusal must be on record
+            val activity = context.findActivity()
+            val wouldAskAgain = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && activity != null &&
+                BLUETOOTH_PERMISSIONS.any { ActivityCompat.shouldShowRequestPermissionRationale(activity, it) }
+            refusal = if (prefs.getBoolean(PREF_BLUETOOTH_REFUSED, false) && !wouldAskAgain) BluetoothRefusal.FOR_GOOD else BluetoothRefusal.REFUSED
+            prefs.edit { putBoolean(PREF_BLUETOOTH_REFUSED, true) }
         }
     }
-    return {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || context.hasBluetoothPermission()) {
-            onGranted()
-        } else {
-            launcher.launch(BLUETOOTH_PERMISSIONS)
+    return BluetoothPermissionRequest(refusal) {
+        when {
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.S || context.hasBluetoothPermission() -> {
+                refusal = BluetoothRefusal.NONE
+                onGranted()
+            }
+            refusal == BluetoothRefusal.FOR_GOOD -> context.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            else -> launcher.launch(BLUETOOTH_PERMISSIONS)
         }
     }
 }
@@ -168,8 +203,9 @@ internal fun AirMouseSetupScreen(
         search = airMouse.search,
         tvName = tvName,
         needsPermission = !LocalContext.current.hasBluetoothPermission(),
+        refusal = begin.refusal,
         onKey = onKey,
-        onBegin = begin,
+        onBegin = { begin() },
         onTurnOnBluetooth = turnOnBluetooth,
         onTvSearching = askToBeVisible,
         onPair = viewModel::pairAirMouseWith,
@@ -189,6 +225,7 @@ private fun AirMouseSetupContent(
     search: TvSearch,
     tvName: String,
     needsPermission: Boolean,
+    refusal: BluetoothRefusal,
     onKey: (TvKey, KeyAction) -> Unit,
     onBegin: () -> Unit,
     onTurnOnBluetooth: () -> Unit,
@@ -209,7 +246,7 @@ private fun AirMouseSetupContent(
             .padding(start = 24.dp, end = 24.dp, bottom = 24.dp)
     ) {
         when (step) {
-            AirMouseSetupStep.INTRO -> Intro(link, needsPermission, onBegin, onTurnOnBluetooth, onClose)
+            AirMouseSetupStep.INTRO -> Intro(link, needsPermission, refusal, onBegin, onTurnOnBluetooth, onClose)
             AirMouseSetupStep.ON_TV, AirMouseSetupStep.WAITING -> {
                 val pairingWith = search.pairingWith
                 when {
@@ -323,6 +360,7 @@ private fun NumberedCard(lines: List<String>, modifier: Modifier = Modifier) {
 private fun ColumnScope.Intro(
     link: PointerLinkState,
     needsPermission: Boolean,
+    refusal: BluetoothRefusal,
     onBegin: () -> Unit,
     onTurnOnBluetooth: () -> Unit,
     onClose: () -> Unit
@@ -352,13 +390,35 @@ private fun ColumnScope.Intro(
             SetupNote(stringResource(R.string.setup_bluetooth_off))
             PrimaryAction(stringResource(R.string.turn_on_bluetooth), onTurnOnBluetooth)
         }
-        else -> {
-            if (needsPermission) SetupNote(stringResource(R.string.setup_bluetooth_ask))
-            PrimaryAction(stringResource(R.string.set_up_air_mouse), onBegin)
+        // A refusal stays on screen until it is answered, with the main button the way to answer it
+        else -> when {
+            !needsPermission || refusal == BluetoothRefusal.NONE -> {
+                if (needsPermission) SetupNote(stringResource(R.string.setup_bluetooth_ask))
+                PrimaryAction(stringResource(R.string.set_up_air_mouse), onBegin)
+            }
+            refusal == BluetoothRefusal.REFUSED -> {
+                PermissionRefusedCard(stringResource(R.string.setup_permission_refused))
+                PrimaryAction(stringResource(R.string.pad_allow), onBegin)
+            }
+            else -> {
+                PermissionRefusedCard(stringResource(R.string.setup_permission_off))
+                PrimaryAction(stringResource(R.string.setup_open_settings), onBegin)
+            }
         }
     }
     TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(48.dp)) {
         Text(stringResource(R.string.not_now), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** The Nearby devices permission was refused: says what that costs, above the button that asks again. */
+@Composable
+private fun PermissionRefusedCard(text: String) {
+    NoticeCard(Modifier.padding(bottom = 14.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = Amber, modifier = Modifier.padding(top = 2.dp).size(20.dp))
+            Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        }
     }
 }
 
@@ -589,15 +649,28 @@ private fun ColumnScope.Unsupported(blocked: Boolean, onClose: () -> Unit, onDia
 }
 
 @Composable
-private fun SetupPreview(step: AirMouseSetupStep, link: PointerLinkState = PointerLinkState.IDLE, search: TvSearch = TvSearch()) {
+private fun SetupPreview(
+    step: AirMouseSetupStep,
+    link: PointerLinkState = PointerLinkState.IDLE,
+    search: TvSearch = TvSearch(),
+    refusal: BluetoothRefusal = BluetoothRefusal.NONE
+) {
     AirMouseTVRemoteTheme {
-        AirMouseSetupContent(step, link, "Pixel 8", search, "Living Room TV", needsPermission = true, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        AirMouseSetupContent(step, link, "Pixel 8", search, "Living Room TV", needsPermission = true, refusal, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 }
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 844, name = "Setup: intro")
 @Composable
 private fun SetupIntroPreview() = SetupPreview(AirMouseSetupStep.INTRO)
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 844, name = "Setup: Nearby devices refused")
+@Composable
+private fun SetupRefusedPreview() = SetupPreview(AirMouseSetupStep.INTRO, refusal = BluetoothRefusal.REFUSED)
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 844, name = "Setup: Nearby devices refused for good")
+@Composable
+private fun SetupRefusedForGoodPreview() = SetupPreview(AirMouseSetupStep.INTRO, refusal = BluetoothRefusal.FOR_GOOD)
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 844, name = "Setup: checking the phone")
 @Composable

@@ -1,9 +1,7 @@
 package com.prasoon.airmousetv.ui.screens
 
 import android.Manifest
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -534,13 +532,6 @@ internal class MicPermission(
 )
 
 private enum class MicSheet { EXPLAIN, TURNED_OFF }
-
-/** The activity behind [context], which Android needs to say whether it would still show its permission dialog. */
-private fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
 
 /** Remembers a [MicPermission] for voice search on [tvName], and shows its sheets while they are open. */
 @Composable

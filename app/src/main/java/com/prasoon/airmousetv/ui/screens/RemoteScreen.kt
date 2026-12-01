@@ -6,7 +6,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.view.HapticFeedbackConstants
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -83,6 +82,12 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarData
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarVisuals
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -146,6 +151,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.core.content.edit
 import com.prasoon.airmousetv.airmouse.model.AirMouseSetupStep
 import com.prasoon.airmousetv.airmouse.model.AirMouseUiState
@@ -161,6 +167,7 @@ import com.prasoon.airmousetv.data.repository.MAX_DIAGNOSTIC_LINES
 import com.prasoon.airmousetv.data.model.DiscoveredTv
 import com.prasoon.airmousetv.data.model.KeyAction
 import com.prasoon.airmousetv.airmouse.model.PointerLinkState
+import com.prasoon.airmousetv.airmouse.model.VolumeButtons
 import com.prasoon.airmousetv.data.model.RemoteMode
 import com.prasoon.airmousetv.data.model.RemoteUiState
 import com.prasoon.airmousetv.data.model.TvKey
@@ -170,6 +177,7 @@ import com.prasoon.airmousetv.ui.theme.AirMouseTVRemoteTheme
 import com.prasoon.airmousetv.ui.theme.Amber
 import com.prasoon.airmousetv.ui.theme.AmberText
 import com.prasoon.airmousetv.ui.theme.Charcoal
+import com.prasoon.airmousetv.ui.theme.TealDim
 import com.prasoon.airmousetv.ui.theme.TipSurface
 import com.prasoon.airmousetv.ui.theme.VideoRed
 import com.prasoon.airmousetv.ui.theme.Faint
@@ -234,7 +242,6 @@ fun RemoteScreen(viewModel: RemoteViewModel) {
     var showYouTubeSearch by remember { mutableStateOf(false) }
     var showSpeechSearch by remember { mutableStateOf(false) }
     var showApps by remember { mutableStateOf(false) }
-    val clipboard = LocalClipboardManager.current
     val tvName = rememberLastNonNull((uiState.mode as? RemoteMode.Connected)?.tv?.displayName).orEmpty().ifBlank { stringResource(R.string.tv_fallback_name) }
     // The TV asks for its keyboard by bumping showRequests; open text entry on each new request. Not
     // while the phone's speech to text is open: it opened the TV's search itself, and types into it
@@ -264,6 +271,38 @@ fun RemoteScreen(viewModel: RemoteViewModel) {
         }
     }
 
+    // A bubble that points at the key a tap was about. Each new one restarts the clock, even for the same key
+    var keyHint by remember { mutableStateOf<KeyHint?>(null) }
+    var keyHintShown by remember { mutableIntStateOf(0) }
+    val showKeyHint = { hint: KeyHint ->
+        keyHint = hint
+        keyHintShown++
+    }
+    LaunchedEffect(keyHintShown) {
+        val hint = keyHint ?: return@LaunchedEffect
+        delay(hint.shownMs)
+        keyHint = null
+    }
+    var volumeTipSeen by rememberSaveable { mutableStateOf(uiPrefs.getBoolean(PREF_VOLUME_TIP_SEEN, false)) }
+    var volumeTaps by rememberSaveable { mutableIntStateOf(0) }
+
+    // Messages about something that happened, in the app's own look; see [MessageSnackbar]
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    fun showMessage(@StringRes text: Int, withOk: Boolean = false) {
+        val message = context.getString(text)
+        val ok = context.getString(R.string.message_ok)
+        scope.launch {
+            // A new message replaces the one on screen rather than queueing behind it
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(
+                message,
+                actionLabel = if (withOk) ok else null,
+                duration = if (withOk) SnackbarDuration.Long else SnackbarDuration.Short
+            )
+        }
+    }
+
     // Voice: the TV's assistant where the TV offers it, otherwise the phone's speech to text if the
     // phone has a recognizer, otherwise no Ask key at all
     val hasRecognizer = remember { context.hasSpeechRecognizer() }
@@ -278,8 +317,7 @@ fun RemoteScreen(viewModel: RemoteViewModel) {
         onCancelArmed = viewModel::setVoiceCancelArmed,
         onRelease = { cancelled -> if (cancelled) viewModel.cancelVoice() else viewModel.finishVoice() },
         onShortTap = {
-            if (mic.granted()) Toast.makeText(context, context.getString(R.string.remote_hold_mic), Toast.LENGTH_SHORT).show()
-            else mic.ask {}
+            if (mic.granted()) showKeyHint(KeyHint.MIC) else mic.ask {}
         },
         onTapToggle = {
             when {
@@ -350,7 +388,14 @@ fun RemoteScreen(viewModel: RemoteViewModel) {
     }
 
     if (airMouse.setup != null) {
-        AirMouseSetupScreen(viewModel, airMouse, tvName, onKey = viewModel::sendKey, onDiagnostics = openDiagnostics)
+        // Its "Send log" opens the diagnostics sheet below, whose messages show here
+        Box(Modifier.fillMaxSize()) {
+            AirMouseSetupScreen(viewModel, airMouse, tvName, onKey = viewModel::sendKey, onDiagnostics = openDiagnostics)
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp)) { MessageSnackbar(it) }
+        }
+        if (showDiagnostics) {
+            DiagnosticsFlow(viewModel, tvName, onClose = { showDiagnostics = false }, onMessage = ::showMessage)
+        }
         // A setup that ends linked hands over to the pad it was for
         LaunchedEffect(airMouse.setup) {
             if (airMouse.setup == AirMouseSetupStep.DONE) selectPadMode(PadMode.AIR_MOUSE)
@@ -390,7 +435,19 @@ fun RemoteScreen(viewModel: RemoteViewModel) {
             if (action == KeyAction.LONG_START) dismissHoldTip()
             // Still sent: the user may mean it, but should know the app can't undo it
             if (key == TvKey.POWER && action == KeyAction.TAP && uiState.powerOffIsFinal) {
-                Toast.makeText(context, context.getString(R.string.remote_power_off_warning), Toast.LENGTH_LONG).show()
+                showMessage(R.string.remote_power_off_warning, withOk = true)
+            }
+            // The second tap on the on-screen volume, not the first: one tap may be a stray, two mean
+            // the user is reaching for the screen to change the volume. Only while the side buttons do
+            // change the TV's volume, which the air mouse can give to its clicks instead
+            val volumeButtonsReachTv = shownPadMode != PadMode.AIR_MOUSE || airMouse.settings.volumeButtons == VolumeButtons.TV_VOLUME
+            if ((key == TvKey.VOLUME_UP || key == TvKey.VOLUME_DOWN) && action == KeyAction.TAP && !volumeTipSeen && volumeButtonsReachTv) {
+                volumeTaps++
+                if (volumeTaps >= VOLUME_TAPS_BEFORE_TIP) {
+                    volumeTipSeen = true
+                    uiPrefs.edit { putBoolean(PREF_VOLUME_TIP_SEEN, true) }
+                    showKeyHint(KeyHint.VOLUME)
+                }
             }
             viewModel.sendKey(key, action)
         },
@@ -401,7 +458,7 @@ fun RemoteScreen(viewModel: RemoteViewModel) {
                     dismissYouTubeTip()
                     showYouTubeSearch = true
                 }
-                else -> Toast.makeText(context, context.getString(R.string.remote_open_search_first), Toast.LENGTH_SHORT).show()
+                else -> showKeyHint(KeyHint.KEYBOARD)
             }
         },
         onDiagnostics = openDiagnostics,
@@ -413,7 +470,10 @@ fun RemoteScreen(viewModel: RemoteViewModel) {
         voiceActions = voiceActions,
         appsOpen = showApps,
         onApps = { showApps = true },
-        onDismissAppLaunch = viewModel::dismissAppLaunch
+        onDismissAppLaunch = viewModel::dismissAppLaunch,
+        keyHint = keyHint,
+        onDismissKeyHint = { keyHint = null },
+        snackbarHost = { SnackbarHost(snackbar) { MessageSnackbar(it) } }
     )
 
     if (showApps) {
@@ -442,7 +502,11 @@ fun RemoteScreen(viewModel: RemoteViewModel) {
         })
     }
     if (showTextEntry) {
-        TextEntrySheet(viewModel = viewModel, tvName = tvName, onDismiss = { showTextEntry = false })
+        TextEntrySheet(
+            viewModel = viewModel, tvName = tvName,
+            onFieldClosed = { showMessage(R.string.remote_text_box_closed) },
+            onDismiss = { showTextEntry = false }
+        )
     }
     if (showYouTubeSearch) {
         YouTubeSearchSheet(tvName = tvName, onSearch = viewModel::searchYouTube, onDismiss = { showYouTubeSearch = false })
@@ -450,26 +514,42 @@ fun RemoteScreen(viewModel: RemoteViewModel) {
     if (showSpeechSearch) {
         SpeechSearchSheet(viewModel, tvName, youTube = youTubeKey, onDismiss = { showSpeechSearch = false })
     }
-    // Last, so it opens over the air mouse setup too, which has its own way here
     if (showDiagnostics) {
-        val header = remember { diagnosticsHeader(context, viewModel.diagnosticsTv()) }
-        val report = remember { diagnosticsReport(header, viewModel.diagnosticsReport()) }
-        DiagnosticsSheet(
-            report = report,
-            maxEvents = MAX_DIAGNOSTIC_LINES,
-            tvName = tvName,
-            onSend = {
-                showDiagnostics = false
-                sendDiagnostics(context, header.appVersion, report)
-            },
-            onCopy = {
-                showDiagnostics = false
-                clipboard.setText(AnnotatedString(report))
-                Toast.makeText(context, context.getString(R.string.remote_diagnostics_copied), Toast.LENGTH_SHORT).show()
-            },
-            onDismiss = { showDiagnostics = false }
-        )
+        DiagnosticsFlow(viewModel, tvName, onClose = { showDiagnostics = false }, onMessage = ::showMessage)
     }
+}
+
+/**
+ * The diagnostics sheet and what its buttons do. Shown from the remote's menu and from the air mouse
+ * setup's "Send log"; [onMessage] puts a message on whichever of the two is showing.
+ */
+@Composable
+private fun DiagnosticsFlow(
+    viewModel: RemoteViewModel,
+    tvName: String,
+    onClose: () -> Unit,
+    onMessage: (text: Int, withOk: Boolean) -> Unit
+) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val header = remember { diagnosticsHeader(context, viewModel.diagnosticsTv()) }
+    val report = remember { diagnosticsReport(header, viewModel.diagnosticsReport()) }
+    DiagnosticsSheet(
+        report = report,
+        maxEvents = MAX_DIAGNOSTIC_LINES,
+        tvName = tvName,
+        onSend = {
+            onClose()
+            if (!sendDiagnostics(context, header.appVersion, report)) onMessage(R.string.remote_no_send_app, true)
+        },
+        onCopy = {
+            onClose()
+            clipboard.setText(AnnotatedString(report))
+            // Android 13 and later confirm a copy themselves; a message of the app's own would say it twice
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) onMessage(R.string.remote_diagnostics_copied, false)
+        },
+        onDismiss = onClose
+    )
 }
 
 /** This build's version and the phone it runs on, for the top of a diagnostics report. */
@@ -491,9 +571,9 @@ private fun diagnosticsHeader(context: Context, tv: String?): DiagnosticsHeader 
  * the email apps were missing from the share sheet; a mailto: selector limits it to email apps,
  * while keeping ACTION_SEND's extras, which email apps read more reliably than a mailto: link's
  * query. With one email app it opens straight to the draft, with several Android asks which. A
- * phone without one gets the share sheet instead.
+ * phone without one gets the share sheet instead. False if no app at all can take it.
  */
-private fun sendDiagnostics(context: Context, appVersion: String, report: String) {
+private fun sendDiagnostics(context: Context, appVersion: String, report: String): Boolean {
     val lines = report.count { it == '\n' } + 1
     val title = "Air Mouse TV Remote diagnostics · $lines lines"
     fun send() = Intent(Intent.ACTION_SEND).apply {
@@ -511,9 +591,45 @@ private fun sendDiagnostics(context: Context, appVersion: String, report: String
         try {
             context.startActivity(Intent.createChooser(send(), title))
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(context, context.getString(R.string.remote_no_send_app), Toast.LENGTH_LONG).show()
+            return false
         }
     }
+    return true
+}
+
+/**
+ * A bubble that points at the key a tap was about, for [shownMs]: long enough to read, and gone
+ * before it gets in the way. [VOLUME] is shown once ever; the others each time the key is tapped.
+ */
+internal enum class KeyHint(@StringRes val text: Int, val shownMs: Long) {
+    /** A short tap on the Ask key, which works by holding. */
+    MIC(R.string.remote_hold_mic, 3000L),
+    /** A tap on the dimmed Keyboard key while the TV has no text box. */
+    KEYBOARD(R.string.remote_open_search_first, 3000L),
+    /** The second tap on the on-screen volume: the side buttons are nearer the hand. */
+    VOLUME(R.string.remote_tip_volume_buttons, 5000L),
+}
+
+/** Set once the volume buttons bubble has shown, so it never shows again. */
+private const val PREF_VOLUME_TIP_SEEN = "volume_tip_seen"
+
+/** Taps on the on-screen volume before the bubble about the side buttons: the first may be a stray. */
+private const val VOLUME_TAPS_BEFORE_TIP = 2
+
+/**
+ * Material 3's dark-theme snackbar in the app's colours: the tip bubble's light surface with dark
+ * text and a teal action, so a message about something that happened stands apart from the keys.
+ */
+@Composable
+private fun MessageSnackbar(data: SnackbarData) {
+    Snackbar(
+        data,
+        shape = RoundedCornerShape(12.dp),
+        containerColor = TipSurface,
+        contentColor = Charcoal,
+        actionColor = TealDim,
+        actionContentColor = TealDim
+    )
 }
 
 /** What the Ask key and the voice panel do; see [AskKey] and [VoiceOverlay]. */
@@ -762,7 +878,9 @@ private fun KeyRow(
     askMode: AskMode?,
     voiceActions: VoiceActions,
     appsOpen: Boolean,
-    onApps: () -> Unit
+    onApps: () -> Unit,
+    keyHint: KeyHint?,
+    onDismissKeyHint: () -> Unit
 ) {
     val round = if (compact) 50.dp else 58.dp
     val pillKey = Modifier.size(if (compact) 52.dp else 64.dp, 50.dp)
@@ -806,18 +924,36 @@ private fun KeyRow(
                 Box(Modifier.size(round))
             }
         }
-        if (showYouTubeTip) {
-            TipBubble(
-                stringResource(R.string.remote_tip_youtube),
-                onDismiss = onDismissYouTubeTip,
-                // Sits above the row without taking room in it, so nothing moves when it goes
-                modifier = Modifier.align(Alignment.TopStart).layout { measurable, constraints ->
-                    val placeable = measurable.measure(constraints.copy(minWidth = 0))
-                    layout(placeable.width, 0) { placeable.place(0, -placeable.height - 14.dp.roundToPx()) }
-                }
+        // A hint from a tap just now outranks the one-time YouTube tip, which would sit in the same place
+        when (keyHint) {
+            KeyHint.KEYBOARD -> TipBubble(
+                stringResource(keyHint.text), onDismissKeyHint,
+                Modifier.align(Alignment.TopStart).floatAbove(14.dp), pointerAt = round / 2
             )
+            KeyHint.MIC -> TipBubble(
+                stringResource(keyHint.text), onDismissKeyHint,
+                Modifier.align(Alignment.TopEnd).floatAbove(14.dp), pointerAt = round / 2, fromEnd = true
+            )
+            else -> if (showYouTubeTip) {
+                TipBubble(
+                    stringResource(R.string.remote_tip_youtube), onDismissYouTubeTip,
+                    Modifier.align(Alignment.TopStart).floatAbove(14.dp), pointerAt = round / 2
+                )
+            }
         }
     }
+}
+
+/** Places the element [gap] above the top of its box without taking room, so nothing moves when it goes. */
+private fun Modifier.floatAbove(gap: Dp) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+    layout(placeable.width, 0) { placeable.place(0, -placeable.height - gap.roundToPx()) }
+}
+
+/** Places the element [gap] below the bottom of its box without taking room; align it to the bottom. */
+private fun Modifier.floatBelow(gap: Dp) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+    layout(placeable.width, 0) { placeable.place(0, gap.roundToPx()) }
 }
 
 /**
@@ -894,22 +1030,34 @@ private fun rememberVideoSearchIcon(): ImageVector {
     }
 }
 
-/** A light one-time bubble pointing down at the key under its left end; a tap closes it. */
+/**
+ * A light bubble that points at a key; a tap closes it. The pointer sits [pointerAt] from the
+ * bubble's left end, or its right end with [fromEnd], under the bubble or, with [pointsUp], above it.
+ */
 @Composable
-private fun TipBubble(text: String, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+private fun TipBubble(
+    text: String,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    pointerAt: Dp = 29.dp,
+    fromEnd: Boolean = false,
+    pointsUp: Boolean = false
+) {
     Box(
         modifier
             .semantics { liveRegion = LiveRegionMode.Polite }
             .clickable(onClick = onDismiss)
             .drawBehind {
-                // The pointer under the bubble, centred over the first key's middle
                 val half = 6.dp.toPx()
-                val x = 29.dp.toPx()
+                val x = if (fromEnd) size.width - pointerAt.toPx() else pointerAt.toPx()
+                // The base overlaps the bubble by a pixel, so no seam shows between the two
+                val base = if (pointsUp) 1f else size.height - 1f
+                val tip = if (pointsUp) -half else size.height + half
                 drawPath(
                     Path().apply {
-                        moveTo(x - half, size.height - 1f)
-                        lineTo(x, size.height + half)
-                        lineTo(x + half, size.height - 1f)
+                        moveTo(x - half, base)
+                        lineTo(x, tip)
+                        lineTo(x + half, base)
                         close()
                     },
                     TipSurface
@@ -1097,7 +1245,10 @@ private fun RemoteContent(
     voiceActions: VoiceActions = VoiceActions(),
     appsOpen: Boolean = false,
     onApps: () -> Unit = {},
-    onDismissAppLaunch: () -> Unit = {}
+    onDismissAppLaunch: () -> Unit = {},
+    keyHint: KeyHint? = null,
+    onDismissKeyHint: () -> Unit = {},
+    snackbarHost: @Composable () -> Unit = {}
 ) {
     val reconnecting = uiState.isReconnecting
     val enabled = !reconnecting
@@ -1182,6 +1333,8 @@ private fun RemoteContent(
                     modifier = Modifier.fillMaxSize()
                 )
                 AppLaunchCard(uiState.appLaunch, tvName, onDismissAppLaunch, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
+                // Just above the key row, so the keys stay reachable while a message shows
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 4.dp)) { snackbarHost() }
             }
 
             KeyRow(
@@ -1196,12 +1349,26 @@ private fun RemoteContent(
                 askMode = askMode,
                 voiceActions = voiceActions,
                 appsOpen = appsOpen,
-                onApps = onApps
+                onApps = onApps,
+                keyHint = keyHint.takeIf { enabled },
+                onDismissKeyHint = onDismissKeyHint
             )
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MediaPill(onKey, enabled, Modifier.weight(1f))
-                VolumePill(onKey, enabled, Modifier.weight(1f))
+            // Drawn over the footnote that follows it, for the bubble that hangs below
+            BoxWithConstraints(Modifier.fillMaxWidth().zIndex(1f)) {
+                val gap = 10.dp
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    MediaPill(onKey, enabled, Modifier.weight(1f))
+                    VolumePill(onKey, enabled, Modifier.weight(1f))
+                }
+                // Under the volume pill, over the footnote, pointing at the pill's middle
+                if (keyHint == KeyHint.VOLUME && enabled) {
+                    TipBubble(
+                        stringResource(keyHint.text), onDismissKeyHint,
+                        Modifier.align(Alignment.BottomEnd).floatBelow(12.dp),
+                        pointerAt = (maxWidth - gap) / 4, fromEnd = true, pointsUp = true
+                    )
+                }
             }
 
             Text(
@@ -1235,7 +1402,7 @@ private const val OK_PRESS_SETTLE_MS = 1500L
  * key presses if none is open. The send button, like the keyboard's send action, sends Enter to the TV.
  */
 @Composable
-private fun TextEntrySheet(viewModel: RemoteViewModel, tvName: String, onDismiss: () -> Unit) {
+private fun TextEntrySheet(viewModel: RemoteViewModel, tvName: String, onFieldClosed: () -> Unit, onDismiss: () -> Unit) {
     val uiState by viewModel.uiState.collectAsState()
     val field = uiState.imeField
     // The TV puts its cursor at the end of the text it already holds, and edits are made relative to
@@ -1244,13 +1411,12 @@ private fun TextEntrySheet(viewModel: RemoteViewModel, tvName: String, onDismiss
         val initial = field?.value.orEmpty()
         mutableStateOf(TextFieldValue(initial, selection = TextRange(initial.length)))
     }
-    val context = LocalContext.current
 
     // The TV's text box went away (another app, the TV's idle timeout, a lost connection): typing here would go nowhere
     val fieldClosed = field == null
     LaunchedEffect(fieldClosed) {
         if (fieldClosed) {
-            Toast.makeText(context, context.getString(R.string.remote_text_box_closed), Toast.LENGTH_SHORT).show()
+            onFieldClosed()
             onDismiss()
         }
     }
@@ -1860,7 +2026,10 @@ private fun RemotePreview(
     showHoldTip: Boolean = false,
     airOffer: AirOffer = AirOffer(inSwitch = uiState.airMouse.linked),
     askMode: AskMode? = AskMode.VOICE,
-    youTubeTip: Boolean = false
+    youTubeTip: Boolean = false,
+    keyHint: KeyHint? = null,
+    message: String? = null,
+    messageOk: Boolean = false
 ) {
     AirMouseTVRemoteTheme {
         RemoteContent(
@@ -1868,10 +2037,47 @@ private fun RemotePreview(
             showHoldTip, {}, { _, _ -> }, {}, {}, {},
             youTubeKey = uiState.foregroundApp?.startsWith("com.google.android.youtube.tv") == true && uiState.imeField == null,
             showYouTubeTip = youTubeTip,
-            askMode = askMode
+            askMode = askMode,
+            keyHint = keyHint,
+            snackbarHost = { if (message != null) MessageSnackbar(PreviewSnackbarData(message, if (messageOk) "OK" else null)) }
         )
     }
 }
+
+/** A message that stays put, for previews; the real ones come from a [SnackbarHostState]. */
+private class PreviewSnackbarData(message: String, actionLabel: String?) : SnackbarData {
+    override val visuals = object : SnackbarVisuals {
+        override val message = message
+        override val actionLabel = actionLabel
+        override val withDismissAction = false
+        override val duration = SnackbarDuration.Indefinite
+    }
+    override fun performAction() = Unit
+    override fun dismiss() = Unit
+}
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 844, name = "Hint: volume buttons, second volume tap")
+@Composable
+private fun RemoteVolumeHintPreview() = RemotePreview(keyHint = KeyHint.VOLUME)
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 844, name = "Hint: short tap on the mic key")
+@Composable
+private fun RemoteMicHintPreview() = RemotePreview(keyHint = KeyHint.MIC)
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 844, name = "Hint: tap on the dimmed keyboard key")
+@Composable
+private fun RemoteKeyboardHintPreview() = RemotePreview(keyHint = KeyHint.KEYBOARD)
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 844, name = "Message: power on a TV that can't be woken")
+@Composable
+private fun RemotePowerMessagePreview() = RemotePreview(
+    previewState.copy(powerOffIsFinal = true),
+    message = "Once off, this TV can only be turned on with its own remote", messageOk = true
+)
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 844, name = "Message: the TV's text box closed")
+@Composable
+private fun RemoteTextClosedMessagePreview() = RemotePreview(message = "The TV's text box closed")
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 844, name = "Voice: listening while held")
 @Composable
