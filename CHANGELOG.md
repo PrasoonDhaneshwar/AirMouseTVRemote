@@ -4,12 +4,18 @@ All notable changes to Air Mouse TV Remote. Versions match the git tags and GitH
 
 ## [Unreleased]
 
+## [4.0] - 2026-12-03
+
 ### Added
 - A free trial of the pointer (trackpad and air pointing): 7 days of use, counted only on days the
   pointer connects, then one purchase through Google Play unlocks it for good. No ads and no
   subscription; the remote keys stay free. A sheet introduces the trial the first time, a line
   under the mode switch shows the days left, and the ⋮ menu has Unlock the pointer and Restore
   purchase. Phones that used the air mouse before this version keep it free.
+
+### Known issues
+- Buying needs the app from Google Play. In the APK from GitHub the pointer can be tried for 7
+  days, but it can't be bought until the app is on Google Play.
 
 ## [3.0] - 2026-12-01
 
@@ -172,7 +178,8 @@ All notable changes to Air Mouse TV Remote. Versions match the git tags and GitH
 - Reconnect, and a connection state that shows whether the TV is really reachable.
 - The "Deep Code" dark theme.
 
-[Unreleased]: https://github.com/PrasoonDhaneshwar/AirMouseTVRemote/compare/3.0...HEAD
+[Unreleased]: https://github.com/PrasoonDhaneshwar/AirMouseTVRemote/compare/4.0...HEAD
+[4.0]: https://github.com/PrasoonDhaneshwar/AirMouseTVRemote/compare/3.0...4.0
 [3.0]: https://github.com/PrasoonDhaneshwar/AirMouseTVRemote/compare/2.0...3.0
 [2.0]: https://github.com/PrasoonDhaneshwar/AirMouseTVRemote/compare/1.4...2.0
 [1.4]: https://github.com/PrasoonDhaneshwar/AirMouseTVRemote/compare/1.3...1.4

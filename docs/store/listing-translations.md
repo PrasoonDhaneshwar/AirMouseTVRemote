@@ -35,6 +35,7 @@ La tecla Apps abre las apps que usas en la TV, primero las más recientes, adem�
 
 AIR MOUSE
 Apunta el teléfono hacia la TV y un puntero lo sigue. Toca el panel para hacer clic y desliza para desplazarte. Está pensado para apps y navegadores que no funcionan bien con las flechas. El teléfono se conecta a la TV como un mouse Bluetooth.
+• Prueba el puntero gratis durante 7 días de uso y luego desbloquéalo para siempre con una sola compra. El control remoto sigue siendo gratis.
 • Recenter devuelve al centro de la pantalla un puntero perdido
 • El puntero se detiene cuando dejas el teléfono
 • Vol + hace clic y Vol − va hacia atrás mientras apuntas (puedes cambiarlo)
@@ -102,6 +103,7 @@ A tecla Apps abre os apps que você usa na TV, os mais recentes primeiro, além 
 
 AIR MOUSE
 Aponte o celular para a TV e um ponteiro acompanha o movimento. Toque no painel para clicar e deslize para rolar. Feito para apps e navegadores que não funcionam bem com as setas. O celular se conecta à TV como um mouse Bluetooth.
+• Teste o ponteiro de graça por 7 dias de uso e depois desbloqueie para sempre com uma única compra. O controle remoto continua grátis.
 • Recenter traz um ponteiro perdido de volta ao meio da tela
 • O ponteiro pausa quando você apoia o celular
 • Vol + clica e Vol − volta enquanto você aponta (dá para mudar isso)
@@ -169,6 +171,7 @@ Die Apps-Taste zeigt die Apps, die du auf dem Fernseher nutzt, die neuesten zuer
 
 AIR MOUSE
 Richte dein Handy auf den Fernseher, und ein Zeiger folgt. Tippe auf das Feld, um zu klicken, und wische, um zu scrollen. Gemacht für Apps und Browser, die sich mit den Pfeiltasten schlecht bedienen lassen. Das Handy verbindet sich als Bluetooth-Maus mit dem Fernseher.
+• Teste den Zeiger 7 Nutzungstage lang kostenlos und schalte ihn dann mit einem einmaligen Kauf dauerhaft frei. Die Fernbedienung bleibt kostenlos.
 • Recenter holt einen verlorenen Zeiger in die Bildschirmmitte zurück
 • Das Zeigen pausiert, wenn du das Handy ablegst
 • Vol + klickt und Vol − geht zurück, während du zeigst (änderbar)
@@ -236,6 +239,7 @@ La touche Apps ouvre les applis que vous utilisez sur le téléviseur, les plus 
 
 AIR MOUSE
 Pointez votre téléphone vers le téléviseur et un pointeur suit vos gestes. Touchez le pavé pour cliquer et balayez pour faire défiler. Conçu pour les applis et les navigateurs qui se pilotent mal avec les flèches. Le téléphone se connecte au téléviseur comme une souris Bluetooth.
+• Essayez le pointeur gratuitement pendant 7 jours d'utilisation, puis débloquez-le définitivement avec un achat unique. La télécommande reste gratuite.
 • Recenter ramène un pointeur perdu au centre de l'écran
 • Le pointage se met en pause quand vous posez le téléphone
 • Vol + clique et Vol − fait Retour pendant le pointage (modifiable)
@@ -303,6 +307,7 @@ Apps बटन वे ऐप्स दिखाता है जो आप TV �
 
 एयर माउस
 फ़ोन को TV की ओर करें और एक पॉइंटर आपके हाथ के साथ चलता है। क्लिक करने के लिए पैड पर टैप करें और स्क्रॉल करने के लिए स्वाइप करें। यह उन ऐप्स और ब्राउज़र के लिए बना है जो ऐरो बटनों से ठीक से नहीं चलते। फ़ोन TV से Bluetooth माउस की तरह जुड़ता है।
+• पॉइंटर को 7 दिनों के इस्तेमाल तक मुफ़्त आज़माएं, फिर एक बार की खरीदारी से हमेशा के लिए अनलॉक करें। रिमोट मुफ़्त ही रहता है।
 • Recenter खोए हुए पॉइंटर को स्क्रीन के बीच में वापस ले आता है
 • फ़ोन नीचे रखने पर पॉइंटर रुक जाता है
 • पॉइंट करते समय Vol + क्लिक करता है और Vol − पीछे ले जाता है (आप इसे बदल सकते हैं)
@@ -370,6 +375,7 @@ Tombol Apps membuka aplikasi yang Anda gunakan di TV, yang terbaru lebih dulu, d
 
 AIR MOUSE
 Arahkan ponsel ke TV dan sebuah penunjuk akan mengikuti. Ketuk panel untuk mengklik dan geser untuk menggulir. Dibuat untuk aplikasi dan browser yang sulit dipakai dengan tombol panah. Ponsel terhubung ke TV sebagai mouse Bluetooth.
+• Coba penunjuk gratis selama 7 hari pemakaian, lalu buka selamanya dengan sekali beli. Remote tetap gratis.
 • Recenter mengembalikan penunjuk yang hilang ke tengah layar
 • Penunjuk berhenti saat ponsel diletakkan
 • Vol + mengklik dan Vol − kembali (Back) saat Anda menunjuk (bisa diubah)

@@ -10,7 +10,7 @@
 ![Hilt](https://img.shields.io/badge/DI-Hilt-2C8EBB)
 [![CI](https://github.com/PrasoonDhaneshwar/AirMouseTVRemote/actions/workflows/ci.yml/badge.svg)](https://github.com/PrasoonDhaneshwar/AirMouseTVRemote/actions/workflows/ci.yml)
 
-[**⬇️ Download the APK**](https://github.com/PrasoonDhaneshwar/AirMouseTVRemote/releases/download/3.0/AirMouseTVRemote-v3.0.apk)
+[**⬇️ Download the APK**](https://github.com/PrasoonDhaneshwar/AirMouseTVRemote/releases/download/4.0/AirMouseTVRemote-v4.0.apk)
 
 </div>
 
@@ -23,7 +23,7 @@
 - **Full remote on one screen.** A big D-pad or a touchpad, OK, Back, Home, Apps, volume, mute, power and media controls, with no scrolling. Keys answer your thumb with a tick, hold one for a long press, and the phone's own volume buttons change the TV's volume.
 - **Voice search.** Hold the mic key and speak, and the TV's Google Assistant shows the results, like the mic on the TV's own remote. Your voice goes only to the TV. On TVs without voice for remotes, the phone's speech to text types into the TV's search box instead.
 - **Your TV's apps.** The Apps key lists the apps you've used on the TV, newest first, plus popular ones like Netflix, YouTube and Prime Video, and opens them with a tap.
-- **Air mouse.** Point the phone at the TV to move a real pointer, tap to click and swipe to scroll. It travels over Bluetooth, Recenter brings the pointer back to the middle, and the volume buttons can click and go Back.
+- **Air mouse.** Point the phone at the TV to move a real pointer, tap to click and swipe to scroll. It travels over Bluetooth, Recenter brings the pointer back to the middle, and the volume buttons can click and go Back. The pointer (air pointing and the touchpad) is free for 7 days of use, then one purchase unlocks it for good; the remote itself stays free, with no ads.
 - **Type on the TV.** When a TV search box asks for text, a sheet opens above the phone keyboard and types straight into it. It follows what the TV really holds and shows whether your text has reached the TV.
 - **YouTube search.** YouTube's own keyboard can't be typed into from a phone, so while YouTube is on screen the keyboard key turns into YouTube search and opens the results on the TV.
 - **Honest connection state.** The UI reflects whether the TV is really reachable, and reconnects when the network comes back.
@@ -52,7 +52,7 @@
 ## 👇 Get started
 
 1. Put your phone and TV on the **same Wi-Fi network**.
-2. [Download the APK](https://github.com/PrasoonDhaneshwar/AirMouseTVRemote/releases/download/3.0/AirMouseTVRemote-v3.0.apk) and install it.
+2. [Download the APK](https://github.com/PrasoonDhaneshwar/AirMouseTVRemote/releases/download/4.0/AirMouseTVRemote-v4.0.apk) and install it.
 3. Open the app and pick your TV from the list.
 4. Type the code shown on the TV screen. It connects as soon as all six characters are in.
 5. Start navigating.
