@@ -524,7 +524,7 @@ revisiting the no-Navigation decision, together with the UI overhaul.
 
 ## 11. Pricing and the trial
 
-> **Built for 4.0** (December 2026), not yet released. Buying has not been tried: it needs the
+> **Released in 4.0** (3 December 2026, GitHub APK only). Buying has not been tried: it needs the
 > product in Play Console and a build installed from a Play testing track.
 
 ### 11.1 The model

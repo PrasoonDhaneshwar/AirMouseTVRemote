@@ -28,6 +28,7 @@ The Apps key opens the apps you use on the TV, newest first, plus popular ones l
 
 AIR MOUSE
 Point your phone at the TV and a pointer follows. Tap the pad to click and swipe to scroll. It's made for apps and browsers that don't work well with arrow keys. The phone connects to the TV as a Bluetooth mouse.
+• Try the pointer free for 7 days of use, then unlock it for good with one purchase. The remote stays free.
 • Recenter brings a lost pointer back to the middle of the screen
 • Pointing pauses when you put the phone down
 • Vol + clicks and Vol − goes Back while you point (you can change this)
